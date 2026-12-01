@@ -421,6 +421,13 @@ def _add_footer_with_page_number(section: Any, disclaimer_text: str) -> None:
     # PAGE number simple field
     fld = parse_xml(f'<w:fldSimple {nsdecls("w")} w:instr="PAGE"/>')
     footer_p._p.append(fld)
+    _format_run(
+        footer_p.add_run(" of "),
+        size=FONT_SIZE_FOOTER,
+        color=RGB_TEXT_MUTED,
+    )
+    total_pages = parse_xml(f'<w:fldSimple {nsdecls("w")} w:instr="NUMPAGES"/>')
+    footer_p._p.append(total_pages)
 
 
 def _resolve_paper_title(summary: Any, metadata: Any, filename: str) -> str:
@@ -1000,45 +1007,198 @@ def build_multi_docx(
     date: str,
     messages: list[ExportMessage] | None = None,
 ) -> bytes:
-    """Build a scope-safe workspace report for two to five papers."""
+    """Build an editable workspace report matching the readable reference layout."""
     doc = Document()
-    doc.add_heading("Research Workspace Report", level=0)
-    doc.add_paragraph(f"Generated on {date} · {len(papers)} papers included")
-    doc.add_paragraph(
-        "Each paper is reported independently. Cross-paper statements appear only in the Q&A transcript."
+    section = doc.sections[0]
+    section.page_width = Pt(595.0)
+    section.page_height = Pt(842.0)
+    section.top_margin = Pt(52.0)
+    section.bottom_margin = Pt(55.0)
+    section.left_margin = Pt(52.0)
+    section.right_margin = Pt(52.0)
+    _add_footer_with_page_number(section, f"Research Workspace Report · {date}")
+
+    styles = doc.styles
+    styles["Normal"].font.name = "Georgia"
+    styles["Normal"].font.size = Pt(10.5)
+    styles["Normal"].font.color.rgb = RGBColor(0x17, 0x20, 0x33)
+
+    eyebrow = doc.add_paragraph()
+    eyebrow.paragraph_format.space_after = Pt(4)
+    _format_run(
+        eyebrow.add_run("LITERATURE SYNTHESIS & REVIEW"),
+        font_name="Arial",
+        size=Pt(9.5),
+        bold=True,
+        color=RGB_NAVY_PRIMARY,
     )
+    title_paragraph = doc.add_paragraph()
+    title_paragraph.paragraph_format.space_after = Pt(5)
+    _format_run(
+        title_paragraph.add_run("Research Workspace Report"),
+        font_name="Georgia",
+        size=Pt(25),
+        bold=True,
+        color=RGBColor(0x11, 0x18, 0x27),
+    )
+    generated = doc.add_paragraph()
+    generated.paragraph_format.space_after = Pt(12)
+    _format_run(
+        generated.add_run("Generated: "), font_name="Arial", size=Pt(9), bold=True
+    )
+    _format_run(
+        generated.add_run(date), font_name="Arial", size=Pt(9), color=RGB_TEXT_MUTED
+    )
+    _format_run(
+        generated.add_run("  ·  Papers Included: "),
+        font_name="Arial",
+        size=Pt(9),
+        bold=True,
+    )
+    _format_run(
+        generated.add_run(str(len(papers))),
+        font_name="Arial",
+        size=Pt(9),
+        color=RGB_TEXT_MUTED,
+    )
+
+    _add_callout_box(
+        doc,
+        title_text="Reporting Scope",
+        content_text="Each paper is reported independently below. Cross-paper statements appear only in the Workspace Q&A Transcript.",
+        bg_color="F5F7FA",
+        left_color="3154A4",
+        left_sz="20",
+        title_size=Pt(9.5),
+        title_color=RGB_TEXT_SLATE,
+        content_size=Pt(9.5),
+        content_color=RGB_TEXT_SLATE,
+        line_spacing=1.15,
+        padding=(100, 100, 140, 140),
+    )
+    _add_spacer(doc, Pt(9))
 
     for index, paper in enumerate(papers, start=1):
         summary = paper["summary"]
         title = paper["title"]
-        doc.add_heading(f"{index}. {title}", level=1)
-        doc.add_paragraph(
-            f"Authors: {_resolve_paper_authors(summary, paper.get('metadata'))}"
-        )
-        credibility = paper.get("credibility")
-        if credibility:
-            score = getattr(credibility, "score", None)
-            badge = getattr(credibility, "badge_label", None)
-            if score is not None or badge:
-                doc.add_paragraph(
-                    f"Credibility: {score if score is not None else 'Not scored'} / 100"
-                    + (f" · {badge}" if badge else "")
-                )
-        for heading, field_name in BREAKDOWN_BLOCKS:
-            doc.add_heading(heading, level=2)
-            doc.add_paragraph(_resolve_breakdown_content(summary, field_name))
+        if index > 1:
+            _add_horizontal_rule(doc)
+            _add_spacer(doc, Pt(8))
 
-    doc.add_heading("Workspace Q&A Transcript", level=1)
+        paper_label = doc.add_paragraph()
+        paper_label.paragraph_format.space_after = Pt(3)
+        _format_run(
+            paper_label.add_run(f"PAPER {index:02d}"),
+            font_name="Arial",
+            size=Pt(9.5),
+            bold=True,
+            color=RGB_NAVY_PRIMARY,
+        )
+        paper_title = doc.add_paragraph()
+        paper_title.paragraph_format.space_after = Pt(7)
+        _format_run(
+            paper_title.add_run(str(title)),
+            font_name="Georgia",
+            size=Pt(16),
+            bold=True,
+            color=RGBColor(0x11, 0x18, 0x27),
+        )
+
+        credibility = paper.get("credibility")
+        score = getattr(credibility, "score", None) if credibility else None
+        badge = getattr(credibility, "badge_label", None) if credibility else None
+        metadata_rows = [
+            ("Attribute", "Record Details"),
+            ("Authors", _resolve_paper_authors(summary, paper.get("metadata"))),
+            (
+                "Credibility Score",
+                f"{score} / 100" if score is not None else "Not scored",
+            ),
+            ("Indexing Source", badge or "Not verified"),
+        ]
+        table = doc.add_table(rows=len(metadata_rows), cols=2)
+        table.alignment = WD_TABLE_ALIGNMENT.CENTER
+        for row_index, row_data in enumerate(metadata_rows):
+            for column_index, value in enumerate(row_data):
+                cell = table.rows[row_index].cells[column_index]
+                _set_cell_margins(cell, 75, 75, 100, 100)
+                _set_cell_borders(
+                    cell,
+                    top=("single", "4", COLOR_BORDER_LIGHT),
+                    bottom=("single", "4", COLOR_BORDER_LIGHT),
+                    left=("single", "4", COLOR_BORDER_LIGHT),
+                    right=("single", "4", COLOR_BORDER_LIGHT),
+                )
+                if row_index == 0 or column_index == 0:
+                    _set_cell_shading(cell, "EEF2F7")
+                paragraph = cell.paragraphs[0]
+                paragraph.paragraph_format.space_after = Pt(0)
+                _format_run(
+                    paragraph.add_run(str(value)),
+                    font_name="Arial",
+                    size=Pt(8.5),
+                    bold=row_index == 0 or column_index == 0,
+                    color=RGB_TEXT_SLATE,
+                )
+        _add_spacer(doc, Pt(6))
+
+        for heading, field_name in BREAKDOWN_BLOCKS:
+            display_heading = heading.lstrip("■ ").upper()
+            content = _resolve_breakdown_content(summary, field_name)
+            if field_name == "title_authors_abstract":
+                display_heading = "ABSTRACT SYNTHESIS"
+                header = summary.get("header") if isinstance(summary, dict) else None
+                if isinstance(header, dict):
+                    content = str(header.get("abstract") or NOT_STATED)
+            heading_paragraph = doc.add_paragraph()
+            heading_paragraph.paragraph_format.space_before = Pt(7)
+            heading_paragraph.paragraph_format.space_after = Pt(3)
+            _format_run(
+                heading_paragraph.add_run(display_heading),
+                font_name="Arial",
+                size=Pt(9.5),
+                bold=True,
+                color=RGB_NAVY_PRIMARY,
+            )
+            if field_name == "key_results":
+                content = _split_sentences_into_bullets(content)
+            content_paragraph = doc.add_paragraph(content)
+            content_paragraph.paragraph_format.space_after = Pt(4)
+            content_paragraph.paragraph_format.line_spacing = 1.15
+
+        _add_spacer(doc, Pt(7))
+
+    _add_horizontal_rule(doc)
+    session = doc.add_paragraph()
+    session.paragraph_format.space_before = Pt(10)
+    session.paragraph_format.space_after = Pt(3)
+    _format_run(
+        session.add_run("SESSION LOG"),
+        font_name="Arial",
+        size=Pt(9.5),
+        bold=True,
+        color=RGB_NAVY_PRIMARY,
+    )
+    transcript_title = doc.add_paragraph()
+    transcript_title.paragraph_format.space_after = Pt(8)
+    _format_run(
+        transcript_title.add_run("Workspace Q&A Transcript"),
+        font_name="Georgia",
+        size=Pt(16),
+        bold=True,
+        color=RGBColor(0x11, 0x18, 0x27),
+    )
     for message in messages or []:
-        doc.add_heading("Question" if message.role == "user" else "Answer", level=2)
+        details: list[str] = []
         if message.scope_document_hashes:
             titles = [
                 paper["title"]
                 for paper in papers
                 if paper["doc_hash"] in message.scope_document_hashes
             ]
-            doc.add_paragraph("Scope: " + ", ".join(titles))
-        doc.add_paragraph(message.text)
+            if titles:
+                details.append("Active Scope: " + "; ".join(titles))
+        content = message.text
         for source in message.sources:
             title = source.document_title or source.doc_hash or "Document"
             page = (
@@ -1047,7 +1207,29 @@ def build_multi_docx(
                 else "page unavailable"
             )
             snippet = f": {source.snippet}" if source.snippet else ""
-            doc.add_paragraph(f"Source — {title}, {page}{snippet}")
+            details.append(f"Source — {title}, {page}{snippet}")
+        if details:
+            content += "\n\n" + "\n".join(details)
+        _add_callout_box(
+            doc,
+            title_text="QUESTION" if message.role == "user" else "ANSWER",
+            content_text=content,
+            bg_color="F8FAFC" if message.role == "user" else "F4F7FC",
+            left_color="64748B" if message.role == "user" else "3154A4",
+            left_sz="18",
+            title_size=Pt(8),
+            title_color=RGB_NAVY_PRIMARY,
+            content_size=Pt(9.5),
+            content_color=RGB_TEXT_SLATE,
+            line_spacing=1.15,
+            padding=(90, 90, 130, 130),
+        )
+        _add_spacer(doc, Pt(4))
+
+    if not messages:
+        empty = doc.add_paragraph("No conversation was included in this export.")
+        empty.runs[0].italic = True
+        empty.runs[0].font.color.rgb = RGB_TEXT_MUTED
 
     bio = io.BytesIO()
     doc.save(bio)

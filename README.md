@@ -52,7 +52,7 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 - **Cross-Section Comparison & Dual-Pass Retrieval**: Answers comparative queries (e.g. Abstract vs. Results) using structured intent classification and dual-pass chunk retrieval.
 - **Interactive Persona Modes**: **Reader Mode** stays strictly evidence-based, while **Author Mode** separates explicit limitations from clearly labeled, document-grounded critique and requirements gaps.
 - **Multi-Paper Workspaces**: Upload 1–5 papers, select the exact chat scope, compare related or unrelated work safely, and retain paper identity in every citation and workspace export.
-- **Executive Word Export (`.docx`)**: One-click download of styled `.docx` reports containing paper metadata, executive summary, and full Q&A transcripts.
+- **Editable Word Export (`.docx`)**: One-click A4 literature-review reports with readable paper sections, metadata tables, structured summaries, scoped Q&A transcripts, citations, and numbered pages.
 - **Academic Credibility Scoring**: Real-time bibliometric verification (h-index, citation count, open access status) queried strictly by title/DOI via OpenAlex.
 - **Built-in PDF Viewer**: Side-by-side reading of the original paper in a responsive drawer with automated memory cleanup.
 - **KaTeX Math Notation**: Native inline (`\(...\)`) and display block (`\[...\]`) LaTeX rendering across summary cards and chat messages.

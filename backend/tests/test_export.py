@@ -168,11 +168,22 @@ def test_multi_paper_export_keeps_papers_and_source_identity_separate() -> None:
         "December 1, 2026",
         messages,
     )
-    full_text = " ".join(_get_all_document_texts(docx.Document(io.BytesIO(data))))
+    document = docx.Document(io.BytesIO(data))
+    full_text = " ".join(_get_all_document_texts(document))
     assert "Attention Is All You Need" in full_text
     assert "Unrelated Climate Study" in full_text
     assert "These papers cover unrelated topics." in full_text
     assert "Unrelated Climate Study, page 2: Climate evidence." in full_text
+    assert "LITERATURE SYNTHESIS & REVIEW" in full_text
+    assert "PAPER 01" in full_text
+    assert "PAPER 02" in full_text
+    assert "ABSTRACT SYNTHESIS" in full_text
+    assert any(
+        [cell.text for cell in table.rows[0].cells] == ["Attribute", "Record Details"]
+        for table in document.tables
+        if table.rows
+    )
+    assert "NUMPAGES" in document.sections[0].footer.paragraphs[0]._p.xml
 
 
 def test_export_endpoint_valid_docx(
