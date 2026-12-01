@@ -5,6 +5,8 @@ from typing import Any
 
 import chromadb
 import pytest
+from pydantic import ValidationError
+
 from app.core.dependencies import (
     get_chat_llm_client,
     get_chroma_client,
@@ -21,8 +23,6 @@ from app.services.qa import (
     extract_sources,
     index_document,
 )
-from pydantic import ValidationError
-
 from tests.conftest import AuthenticatedTestClient
 
 

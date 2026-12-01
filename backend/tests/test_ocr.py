@@ -7,6 +7,7 @@ from unittest.mock import patch
 import chromadb
 import pymupdf
 import pytest
+
 from app.core.config import get_settings
 from app.core.dependencies import get_chroma_client, get_embedding_function
 from app.main import app
@@ -14,7 +15,6 @@ from app.services.pdf_parser import (
     NoExtractableTextError,
     parse_pdf,
 )
-
 from tests.conftest import AuthenticatedTestClient
 
 

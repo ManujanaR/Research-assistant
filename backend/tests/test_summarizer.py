@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
+
 from app.core.config import get_settings
 from app.schemas.summary import SummarySchema
 from app.services.summarizer import (

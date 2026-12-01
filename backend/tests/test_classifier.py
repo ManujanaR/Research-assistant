@@ -5,6 +5,7 @@ import json
 from typing import Any
 
 import pytest
+
 from app.schemas.chat import ChatMessage
 from app.services.classifier import (
     ClassifierResult,

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+
 from app.core.dependencies import get_chroma_client, get_embedding_function
 from app.db.session import SessionLocal
 from app.models.credibility import DocumentCredibility
@@ -20,7 +21,6 @@ from app.services.credibility_service import (
     token_set_ratio,
 )
 from app.services.qa import index_document
-
 from tests.conftest import AuthenticatedTestClient
 
 

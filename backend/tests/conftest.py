@@ -3,15 +3,16 @@
 from collections.abc import Generator
 
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
 from app.core.config import get_settings
 from app.db.session import Base, get_db
 from app.main import app
 from app.services.ownership_service import record_owner
 from app.services.rate_limiter import login_rate_limiter
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 
 class AuthenticatedTestClient(TestClient):

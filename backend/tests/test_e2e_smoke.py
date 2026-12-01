@@ -6,6 +6,8 @@ from typing import Any
 import chromadb
 import pymupdf
 import pytest
+from fastapi.testclient import TestClient
+
 from app.core.config import get_settings
 from app.core.dependencies import (
     get_chat_llm_client,
@@ -16,7 +18,6 @@ from app.core.dependencies import (
 )
 from app.main import app
 from app.services.cache import SummaryCache
-from fastapi.testclient import TestClient
 
 VALID_SUMMARY_RESPONSE = {
     "header": {

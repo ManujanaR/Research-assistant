@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import chromadb
 import pytest
+
 from app.core.config import Settings
 from scripts.calibrate_citation_threshold import main
 

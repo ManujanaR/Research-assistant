@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 import pydantic
 import pytest
+
 from app.core.config import Settings
 
 

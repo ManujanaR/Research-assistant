@@ -3,6 +3,7 @@ from pathlib import Path
 
 import chromadb
 import pytest
+
 from app.core.config import get_settings
 from app.core.dependencies import (
     get_chroma_client,
@@ -15,7 +16,6 @@ from app.main import app
 from app.services.cache import SummaryCache
 from app.services.qa import index_document, rebuild_text_from_chroma
 from app.services.summary_service import InMemoryPaperTextStore
-
 from tests.conftest import AuthenticatedTestClient
 from tests.test_summarizer import VALID_SUMMARY_DICT, FakeOpenAIClient
 

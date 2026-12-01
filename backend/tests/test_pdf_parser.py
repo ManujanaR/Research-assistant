@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pymupdf
 import pytest
+
 from app.services.pdf_parser import (
     NoExtractableTextError,
     PdfParseError,

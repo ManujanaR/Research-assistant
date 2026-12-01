@@ -11,11 +11,12 @@ if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
 import chromadb.errors
+from chromadb.api import ClientAPI
+
 from app.core.config import get_settings
 from app.core.dependencies import get_chroma_client, get_embedding_function
 from app.services.cache import HEX_SHA256_PATTERN
 from app.services.qa import EmbedFn
-from chromadb.api import ClientAPI
 
 
 async def run_calibration(

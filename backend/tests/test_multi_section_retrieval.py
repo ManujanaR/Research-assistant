@@ -5,6 +5,7 @@ from typing import Any
 
 import chromadb
 import pytest
+
 from app.services.qa import (
     RetrievedChunk,
     index_document,
