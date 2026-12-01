@@ -2,7 +2,6 @@ import hashlib
 from pathlib import Path
 
 import pytest
-
 from app.services.cache import SummaryCache
 
 VALID_HASH = hashlib.sha256(b"sample pdf content").hexdigest()

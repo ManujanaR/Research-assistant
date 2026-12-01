@@ -343,7 +343,10 @@ export async function uploadPdf(file: File): Promise<UploadResponse> {
   return (await response.json()) as UploadResponse;
 }
 
-export async function getSummary(docHash: string): Promise<SummaryResponse> {
+export async function getSummary(
+  docHash: string,
+  signal?: AbortSignal
+): Promise<SummaryResponse> {
   let response: Response;
   try {
     response = await fetch(`${BASE_URL}/api/summary`, {
@@ -353,8 +356,10 @@ export async function getSummary(docHash: string): Promise<SummaryResponse> {
       },
       credentials: "include",
       body: JSON.stringify({ doc_hash: docHash }),
+      signal,
     });
   } catch (err) {
+    if (signal?.aborted) throw err;
     throw new ApiError(0, err instanceof Error ? err.message : "Network error");
   }
 
@@ -570,7 +575,7 @@ export interface CredibilitySignals {
 }
 
 export interface CredibilityResponse {
-  status: "processing" | "completed" | "error";
+  status: "processing" | "completed" | "failed";
   external_check: "matched" | "not_matched" | "skipped" | "error";
   score: number;
   badge_label: string;

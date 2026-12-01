@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 # Strict 2.5s timeout for OpenAlex API requests
 OPENALEX_TIMEOUT_SECONDS = 5.0
 EXTERNAL_API_TIMEOUT_SECONDS = 5.0
+OPENALEX_TITLE_MATCH_THRESHOLD = 0.85
 
 # Regex patterns
 # Universal academic DOI pattern & URL prefix pattern
@@ -703,7 +704,16 @@ async def evaluate_document_credibility(
                     ext_title,
                     title_similarity,
                 )
-                external_check = "matched"
+                if title_similarity >= OPENALEX_TITLE_MATCH_THRESHOLD:
+                    external_check = "matched"
+                else:
+                    logger.info(
+                        "[Credibility] DOI title similarity %.2f < %.2f threshold",
+                        title_similarity,
+                        OPENALEX_TITLE_MATCH_THRESHOLD,
+                    )
+                    external_check = "not_matched"
+                    external_record = None
             else:
                 logger.info(
                     "[Credibility] Reason for fallback (timeout, mismatch, 404, etc.): DOI %s returned 404 in OpenAlex",
@@ -736,14 +746,15 @@ async def evaluate_document_credibility(
                     ext_title,
                     sim,
                 )
-                if sim >= 0.70:
+                if sim >= OPENALEX_TITLE_MATCH_THRESHOLD:
                     external_record = fallback_record
                     title_similarity = sim
                     external_check = "matched"
                 else:
                     logger.info(
-                        "[Credibility] Reason for fallback (timeout, mismatch, 404, etc.): Token similarity %.2f < 0.70 threshold",
+                        "[Credibility] Reason for fallback (timeout, mismatch, 404, etc.): Token similarity %.2f < %.2f threshold",
                         sim,
+                        OPENALEX_TITLE_MATCH_THRESHOLD,
                     )
                     if external_check != "error":
                         external_check = "not_matched"

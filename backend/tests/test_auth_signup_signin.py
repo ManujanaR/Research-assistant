@@ -4,14 +4,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine
-from sqlalchemy.orm import Session, sessionmaker
-
 from app.core.config import Settings
 from app.db.session import Base, get_db
 from app.main import app
 from app.models.user import User
+from app.schemas.auth import ChangePasswordRequest, SignUpRequest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, create_engine
+from sqlalchemy.orm import Session, sessionmaker
 
 
 @pytest.fixture
@@ -134,6 +134,19 @@ def test_password_under_8_characters_returns_422(client: TestClient) -> None:
     assert response.status_code == 422
     data = response.json()
     assert "detail" in data
+
+
+@pytest.mark.parametrize("schema", [SignUpRequest, ChangePasswordRequest])
+def test_password_over_72_utf8_bytes_is_rejected(schema: type[Any]) -> None:
+    password = "é" * 37
+    payload = (
+        {"email": "long@example.com", "password": password}
+        if schema is SignUpRequest
+        else {"current_password": "old-password", "new_password": password}
+    )
+
+    with pytest.raises(ValueError, match="72 UTF-8 bytes"):
+        schema.model_validate(payload)
 
 
 def test_stored_hash_is_not_password_and_starts_with_2b(

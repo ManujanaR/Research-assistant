@@ -47,6 +47,8 @@ export default function Home() {
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [isIndexing, setIsIndexing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const activeUploadHashRef = useRef("");
+  const summaryAbortControllerRef = useRef<AbortController | null>(null);
 
   const documentStatus: DocumentStatus = isIndexing
     ? "indexing"
@@ -204,6 +206,10 @@ export default function Home() {
   }, []);
 
   const handleUploaded = async (result: UploadResponse) => {
+    summaryAbortControllerRef.current?.abort();
+    const summaryController = new AbortController();
+    summaryAbortControllerRef.current = summaryController;
+    activeUploadHashRef.current = result.doc_hash;
     setIsIndexing(false);
     // Switching documents clears previous document's messages
     if (uploadResult?.doc_hash && uploadResult.doc_hash !== result.doc_hash) {
@@ -213,15 +219,22 @@ export default function Home() {
         return copy;
       });
     }
+    setSummary(null);
     setUploadResult(result);
     setIsSummaryLoading(true);
     setSummaryError(null);
     setActiveTab("chat"); // Chat is the default tab after upload on mobile
 
     try {
-      const summaryData = await getSummary(result.doc_hash);
-      setSummary(summaryData);
+      const summaryData = await getSummary(
+        result.doc_hash,
+        summaryController.signal
+      );
+      if (activeUploadHashRef.current === result.doc_hash) {
+        setSummary(summaryData);
+      }
     } catch (err) {
+      if (summaryController.signal.aborted) return;
       if (err instanceof ApiError) {
         setSummaryError(err.detail);
       } else if (err instanceof Error) {
@@ -230,11 +243,17 @@ export default function Home() {
         setSummaryError("An unexpected error occurred while loading summary.");
       }
     } finally {
-      setIsSummaryLoading(false);
+      if (activeUploadHashRef.current === result.doc_hash) {
+        setIsSummaryLoading(false);
+        summaryAbortControllerRef.current = null;
+      }
     }
   };
 
   const handleReset = () => {
+    activeUploadHashRef.current = "";
+    summaryAbortControllerRef.current?.abort();
+    summaryAbortControllerRef.current = null;
     setIsIndexing(false);
     if (currentBlobUrlRef.current) {
       URL.revokeObjectURL(currentBlobUrlRef.current);

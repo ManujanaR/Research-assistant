@@ -8,11 +8,6 @@ from typing import Any
 
 import pymupdf
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
-
 from app.core.config import get_settings
 from app.core.dependencies import (
     get_chat_llm_client,
@@ -30,6 +25,10 @@ from app.services.cache import SummaryCache
 from app.services.ownership_service import is_owner
 from app.services.rate_limiter import login_rate_limiter
 from app.services.token_service import create_access_token
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 VALID_SUMMARY_JSON = json.dumps(
     {

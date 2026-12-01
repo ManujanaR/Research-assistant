@@ -1276,6 +1276,56 @@ describe("Frontend UI Components", () => {
       vi.mocked(getSummary).mockResolvedValue(mockSummary);
     });
 
+    it("ignores a stale summary after switching papers", async () => {
+      let resolveFirst!: (summary: SummaryResponse) => void;
+      let resolveSecond!: (summary: SummaryResponse) => void;
+      const firstSummary = new Promise<SummaryResponse>((resolve) => {
+        resolveFirst = resolve;
+      });
+      const secondSummary = new Promise<SummaryResponse>((resolve) => {
+        resolveSecond = resolve;
+      });
+      const secondUpload = {
+        ...mockUploadResult,
+        doc_hash: "c".repeat(64),
+        filename: "second-paper.pdf",
+      };
+      vi.mocked(uploadPdf)
+        .mockResolvedValueOnce(mockUploadResult)
+        .mockResolvedValueOnce(secondUpload);
+      vi.mocked(getSummary)
+        .mockReturnValueOnce(firstSummary)
+        .mockReturnValueOnce(secondSummary);
+
+      render(<Home />);
+      await screen.findByTestId("desktop-workspace");
+      const firstFile = new File(["first"], "first.pdf", {
+        type: "application/pdf",
+      });
+      fireEvent.change(document.querySelector('input[type="file"]')!, {
+        target: { files: [firstFile] },
+      });
+      await screen.findAllByText("test-transformer.pdf");
+      fireEvent.click(screen.getAllByText("Upload another paper")[0]);
+
+      const secondFile = new File(["second"], "second.pdf", {
+        type: "application/pdf",
+      });
+      fireEvent.change(document.querySelector('input[type="file"]')!, {
+        target: { files: [secondFile] },
+      });
+      await screen.findAllByText("second-paper.pdf");
+
+      resolveSecond({ ...mockSummary, header: { ...mockSummary.header, title: "Second Summary" } });
+      await screen.findAllByText("Second Summary");
+      resolveFirst({ ...mockSummary, header: { ...mockSummary.header, title: "Stale First Summary" } });
+
+      await waitFor(() => {
+        expect(screen.queryByText("Stale First Summary")).toBeNull();
+      });
+      expect(vi.mocked(getSummary).mock.calls[0][1]?.aborted).toBe(true);
+    });
+
     it("desktop layout renders all three panels when window.matchMedia reports a wide viewport", async () => {
       mockMatchMedia(true);
 

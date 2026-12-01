@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import re
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -109,15 +110,21 @@ class SummaryCache:
         self._memory[doc_hash] = payload
 
         final_path = self.cache_dir / f"{doc_hash}.json"
-        tmp_path = self.cache_dir / f"{doc_hash}.tmp"
-
         try:
-            with open(tmp_path, "w", encoding="utf-8") as f:
+            with tempfile.NamedTemporaryFile(
+                "w",
+                encoding="utf-8",
+                dir=self.cache_dir,
+                prefix=f"{doc_hash}.",
+                suffix=".tmp",
+                delete=False,
+            ) as f:
                 json.dump(payload, f, ensure_ascii=False, indent=2)
+                tmp_path = Path(f.name)
             os.replace(tmp_path, final_path)
             logger.debug("Summary cached to disk: %s", final_path)
         except Exception:
-            if tmp_path.exists():
+            if "tmp_path" in locals() and tmp_path.exists():
                 try:
                     tmp_path.unlink()
                 except OSError:

@@ -1,4 +1,10 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+
+def _validate_bcrypt_length(value: str) -> str:
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("Password must be 72 UTF-8 bytes or fewer.")
+    return value
 
 
 class SignUpRequest(BaseModel):
@@ -15,6 +21,8 @@ class SignUpRequest(BaseModel):
         min_length=8,
         description="User password, minimum 8 characters.",
     )
+
+    _password_fits_bcrypt = field_validator("password")(_validate_bcrypt_length)
 
 
 class SignInRequest(BaseModel):
@@ -90,3 +98,5 @@ class ChangePasswordRequest(BaseModel):
         ...,
         description="New user password (minimum 8 characters).",
     )
+
+    _new_password_fits_bcrypt = field_validator("new_password")(_validate_bcrypt_length)

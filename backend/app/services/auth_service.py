@@ -2,6 +2,7 @@ import logging
 
 import bcrypt
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.user import User
@@ -49,7 +50,14 @@ def create_user(db: Session, email: str, password: str) -> User:
         password_hash=pw_hash,
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists.",
+        ) from exc
     db.refresh(user)
     logger.info("Created user account for email: %s", norm_email)
     return user

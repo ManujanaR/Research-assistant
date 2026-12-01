@@ -1,9 +1,10 @@
 """Authentication API routes: sign-up, sign-in, session verification, and sign-out."""
 
+import asyncio
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -46,14 +47,14 @@ async def signup(
     db: Annotated[Session, Depends(get_db)],
 ) -> UserResponse:
     """Create a new user account with hashed password and return the user profile with auth cookie."""
-    existing_user = get_user_by_email(db, email=request.email)
+    existing_user = await asyncio.to_thread(get_user_by_email, db, request.email)
     if existing_user is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="An account with this email already exists.",
         )
 
-    user = create_user(db, email=request.email, password=request.password)
+    user = await asyncio.to_thread(create_user, db, request.email, request.password)
 
     settings = get_settings()
     token = create_access_token(
@@ -83,18 +84,12 @@ async def signup(
 )
 async def signin(
     request: SignInRequest,
-    http_request: Request,
     response: Response,
     db: Annotated[Session, Depends(get_db)],
 ) -> UserResponse:
     """Authenticate credentials, rate-limit failed attempts, and set HttpOnly session cookie."""
-    client_ip = (
-        http_request.client.host
-        if http_request.client and http_request.client.host
-        else "127.0.0.1"
-    )
     norm_email = request.email.strip().lower()
-    limiter_keys = [f"email:{norm_email}", f"ip:{client_ip}"]
+    limiter_keys = [f"email:{norm_email}"]
 
     if login_rate_limiter.is_any_rate_limited(limiter_keys):
         raise HTTPException(
@@ -102,7 +97,9 @@ async def signin(
             detail="Too many attempts. Try again in a few minutes.",
         )
 
-    user = authenticate_user(db, email=request.email, password=request.password)
+    user = await asyncio.to_thread(
+        authenticate_user, db, request.email, request.password
+    )
     if user is None:
         login_rate_limiter.record_failure(limiter_keys)
         raise HTTPException(
@@ -223,11 +220,12 @@ async def change_password_endpoint(
         )
 
     try:
-        change_password(
+        await asyncio.to_thread(
+            change_password,
             current_user,
-            current_password=request.current_password,
-            new_password=request.new_password,
-            db=db,
+            request.current_password,
+            request.new_password,
+            db,
         )
     except HTTPException as exc:
         if exc.status_code == status.HTTP_401_UNAUTHORIZED:

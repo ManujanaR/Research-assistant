@@ -3,13 +3,13 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
-
 from app.core.config import get_settings
 from app.schemas.summary import SummarySchema
 from app.services.summarizer import (
     SUMMARY_GENERATION_FAILED_MESSAGE,
     SummaryGenerationError,
     generate_summary,
+    prepare_paper_context,
 )
 
 VALID_SUMMARY_DICT = {
@@ -75,6 +75,17 @@ class FakeOpenAIClient:
 
 
 # --- Unit Tests ---
+
+
+def test_long_paper_context_keeps_beginning_middle_and_end() -> None:
+    text = "A" * 100_000 + "MIDDLE" + "B" * 100_000 + "ENDING"
+
+    prepared = prepare_paper_context(text)
+
+    assert len(prepared) < len(text)
+    assert prepared.startswith("A" * 100)
+    assert "MIDDLE" in prepared
+    assert prepared.endswith("ENDING")
 
 
 @pytest.mark.asyncio

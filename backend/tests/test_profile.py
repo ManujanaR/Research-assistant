@@ -5,15 +5,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, text
-from sqlalchemy.orm import Session, sessionmaker
-
 from app.db.session import Base, get_db, init_db
 from app.main import app
 from app.models.user import User
 from app.services.auth_service import create_user
 from app.services.rate_limiter import login_rate_limiter
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
 
 
 @pytest.fixture

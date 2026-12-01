@@ -9,11 +9,6 @@ from typing import Any
 import chromadb
 import pymupdf
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
-
 from app.core.config import get_settings
 from app.core.dependencies import (
     get_chat_llm_client,
@@ -26,6 +21,10 @@ from app.db.session import Base, get_db
 from app.main import app
 from app.services.cache import SummaryCache
 from app.services.rate_limiter import login_rate_limiter
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 VALID_SUMMARY_RESPONSE = {
     "header": {

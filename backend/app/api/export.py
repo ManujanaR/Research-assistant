@@ -1,5 +1,6 @@
 """API router for document export endpoint."""
 
+import asyncio
 import logging
 import time
 from datetime import UTC, datetime
@@ -11,18 +12,16 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.dependencies import (
     get_current_user,
-    get_paper_text_store,
     get_summary_cache,
 )
 from app.db.session import get_db
 from app.models.credibility import DocumentCredibility
 from app.models.document import DocumentMetadata
 from app.models.user import User
-from app.schemas.export import ExportRequest
+from app.schemas.export import ExportMessage, ExportRequest
 from app.services.cache import SummaryCache
 from app.services.export_service import build_docx
 from app.services.ownership_service import is_owner
-from app.services.summary_service import PaperTextStore
 
 logger = logging.getLogger(__name__)
 
@@ -34,13 +33,29 @@ DOCX_MEDIA_TYPE = (
 UNKNOWN_DOC_DETAIL = "Document not found. Upload the PDF first."
 
 
+def _verify_export_sources(
+    messages: list[ExportMessage], valid_pages: set[int]
+) -> list[ExportMessage]:
+    return [
+        message.model_copy(
+            update={
+                "sources": [
+                    source
+                    for source in message.sources
+                    if source.page_number in valid_pages
+                ]
+            }
+        )
+        for message in messages
+    ]
+
+
 @router.post("/export")
 async def export_report(
     request: ExportRequest,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
     cache: Annotated[SummaryCache, Depends(get_summary_cache)],
-    text_store: Annotated[PaperTextStore, Depends(get_paper_text_store)],
 ) -> Response:
     """Export summary and conversation turns to an editable Word document (.docx)."""
     start_time = time.perf_counter()
@@ -74,6 +89,7 @@ async def export_report(
     # Step 4: Resolve page and chunk metrics locally
     pages = 1
     chunks = 0
+    valid_source_pages: set[int] = set()
     try:
         from app.services.qa import (
             get_chroma_collection_name,
@@ -88,6 +104,12 @@ async def export_report(
         client = chromadb.PersistentClient(path=settings.chroma_dir)
         coll = client.get_collection(get_chroma_collection_name(doc_hash))
         chunks = coll.count()
+        stored = coll.get(include=["metadatas"])
+        valid_source_pages = {
+            int(meta["page"])
+            for meta in (stored.get("metadatas") or [])
+            if isinstance(meta, dict) and "page" in meta
+        }
     except (
         ChromaError,
         ValueError,
@@ -101,18 +123,20 @@ async def export_report(
         )
 
     doc_metrics = {"pages": pages, "chunks": chunks}
+    verified_messages = _verify_export_sources(request.messages, valid_source_pages)
 
     # Step 5: Build Word document (.docx) in memory
     paper_filename = f"{doc_hash[:8]}.pdf"
     date_str = datetime.now(UTC).strftime("%B %d, %Y")
-    docx_bytes = build_docx(
-        summary=cached,
-        filename=paper_filename,
-        date=date_str,
-        messages=request.messages,
-        doc_metrics=doc_metrics,
-        credibility=credibility,
-        metadata=metadata,
+    docx_bytes = await asyncio.to_thread(
+        build_docx,
+        cached,
+        paper_filename,
+        date_str,
+        verified_messages,
+        doc_metrics,
+        credibility,
+        metadata,
     )
 
     duration = time.perf_counter() - start_time

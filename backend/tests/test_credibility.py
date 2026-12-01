@@ -5,7 +5,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-
 from app.core.dependencies import get_chroma_client, get_embedding_function
 from app.db.session import SessionLocal
 from app.models.credibility import DocumentCredibility
@@ -21,6 +20,7 @@ from app.services.credibility_service import (
     token_set_ratio,
 )
 from app.services.qa import index_document
+
 from tests.conftest import AuthenticatedTestClient
 
 
@@ -511,7 +511,7 @@ def test_credibility_endpoint_prechecks_and_retrieval(
 
 
 def test_flexible_token_similarity_and_threshold_boundary() -> None:
-    """Verify flexible token similarity with subtitle splitting and the 0.70 threshold boundary."""
+    """Verify flexible token similarity and score inputs around the 0.85 boundary."""
     from app.services.credibility_service import compute_flexible_similarity
 
     # Subtitle splitting on colon
@@ -521,28 +521,28 @@ def test_flexible_token_similarity_and_threshold_boundary() -> None:
     assert sim == 1.0  # Main title tokens match 100%
 
     # Threshold boundary verification
-    score_71, _, badge_71, _ = calculate_credibility_score(
+    score_85, _, badge_85, _ = calculate_credibility_score(
         external_check="matched",
         external_record={"venue": "IEEE", "citation_count": 10},
-        title_similarity=0.71,
+        title_similarity=0.85,
         has_doi=False,
         full_text="Methodology ... Results ...",
         page_1_text="...",
         reference_count=10,
     )
-    assert badge_71 == "Indexed in OpenAlex"
-    assert score_71 >= 50
+    assert badge_85 == "Indexed in OpenAlex"
+    assert score_85 >= 50
 
-    _score_69, _, badge_69, _ = calculate_credibility_score(
+    _score_84, _, badge_84, _ = calculate_credibility_score(
         external_check="not_matched",
         external_record=None,
-        title_similarity=0.69,
+        title_similarity=0.84,
         has_doi=False,
         full_text="Methodology ... Results ...",
         page_1_text="...",
         reference_count=10,
     )
-    assert badge_69 == "Unindexed Draft"
+    assert badge_84 == "Unindexed Draft"
 
 
 def test_extract_title_skips_working_paper_banners() -> None:

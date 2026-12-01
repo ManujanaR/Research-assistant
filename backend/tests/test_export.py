@@ -8,9 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import docx
 import pytest
-from fastapi.testclient import TestClient
-
-from app.api.export import export_report
+from app.api.export import _verify_export_sources, export_report
 from app.core.config import get_settings
 from app.core.dependencies import get_paper_text_store, get_summary_cache
 from app.main import app
@@ -42,6 +40,8 @@ from app.services.export_style import (
     TITLE_ACTION_ITEMS,
 )
 from app.services.summary_service import InMemoryPaperTextStore
+from fastapi.testclient import TestClient
+
 from tests.conftest import AuthenticatedTestClient
 from tests.test_summarizer import VALID_SUMMARY_DICT
 
@@ -270,7 +270,7 @@ def test_qa_transcript_sources_and_empty_notes_per_turn(
     auth_client: AuthenticatedTestClient,
     clean_export_env: tuple[SummaryCache, InMemoryPaperTextStore],
 ) -> None:
-    """Section 3: Q&A turns with 'Q: ' / 'A (Grounded AI): ', strict page citations, and notes box."""
+    """Section 3: Q&A turns with transcript labels, strict page citations, and notes box."""
     cache, _ = clean_export_env
     auth_client.record_ownership(VALID_HASH)
     cache.set(VALID_HASH, VALID_SUMMARY_DICT)
@@ -312,7 +312,9 @@ def test_qa_transcript_sources_and_empty_notes_per_turn(
 
     # Check Q&A markers
     assert any("Q: What is the BLEU score?" in t for t in all_texts)
-    assert any("A (Grounded AI): The model achieved 28.4 BLEU" in t for t in all_texts)
+    assert any(
+        "A (Session transcript): The model achieved 28.4 BLEU" in t for t in all_texts
+    )
 
     # Check grounded citations strictly from page numbers
     assert any("Sources: Page 5, Page 8" in t for t in all_texts)
@@ -532,7 +534,7 @@ async def test_no_network_call_made(
     clean_export_env: tuple[SummaryCache, InMemoryPaperTextStore],
 ) -> None:
     """No network call is made: patch httpx and socket and assert neither is used."""
-    cache, text_store = clean_export_env
+    cache, _ = clean_export_env
     cache.set(VALID_HASH, VALID_SUMMARY_DICT)
 
     user = User(id="test-user-id", email="user@example.com", password_hash="hash")
@@ -557,13 +559,29 @@ async def test_no_network_call_made(
             current_user=user,
             db=MagicMock(),
             cache=cache,
-            text_store=text_store,
         )
         assert resp.status_code == 200
 
         mock_socket.assert_not_called()
         mock_httpx_async.assert_not_called()
         mock_httpx_sync.assert_not_called()
+
+
+def test_export_removes_client_sources_for_unknown_pages() -> None:
+    messages = [
+        ExportMessage(
+            role="assistant",
+            text="Grounded answer",
+            sources=[
+                ExportSource(page_number=2, snippet="real"),
+                ExportSource(page_number=999, snippet="invented"),
+            ],
+        )
+    ]
+
+    verified = _verify_export_sources(messages, {1, 2, 3})
+
+    assert [source.page_number for source in verified[0].sources] == [2]
 
 
 def test_style_constants_match_reference() -> None:

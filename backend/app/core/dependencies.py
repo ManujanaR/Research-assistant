@@ -1,3 +1,4 @@
+from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -18,6 +19,7 @@ from app.services.token_service import decode_access_token
 _paper_text_store = InMemoryPaperTextStore()
 
 
+@lru_cache
 def get_summary_cache() -> SummaryCache:
     """Build and return a SummaryCache using the configured summary_cache_dir."""
     settings = get_settings()

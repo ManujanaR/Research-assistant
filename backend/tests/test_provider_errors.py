@@ -12,7 +12,6 @@ import httpx
 import openai
 import pymupdf
 import pytest
-
 from app.core.config import BACKEND_DIR, Settings, get_settings
 from app.core.dependencies import (
     get_chroma_client,
@@ -30,6 +29,7 @@ from app.services.qa import (
     stream_chat_response,
 )
 from app.services.summary_service import InMemoryPaperTextStore
+
 from tests.conftest import AuthenticatedTestClient
 
 SAMPLE_SUMMARY = {

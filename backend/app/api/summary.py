@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from typing import Annotated, Any
 
@@ -27,6 +28,7 @@ from app.services.summary_service import PaperTextStore
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["summary"])
+_summary_locks: dict[str, asyncio.Lock] = {}
 
 
 @router.post("/summary", response_model=SummarySchema)
@@ -91,6 +93,13 @@ async def get_or_generate_summary(
     )
     client: Any = client_getter()
 
+    lock = _summary_locks.setdefault(doc_hash, asyncio.Lock())
+    await lock.acquire()
+    cached_after_wait = cache.get(doc_hash)
+    if cached_after_wait is not None:
+        lock.release()
+        return SummarySchema.model_validate(cached_after_wait)
+
     try:
         summary = await generate_summary(text, client)
     except openai.AuthenticationError as exc:
@@ -134,9 +143,12 @@ async def get_or_generate_summary(
             status_code=502,
             detail=SUMMARY_GENERATION_FAILED_MESSAGE,
         ) from exc
+    else:
+        cache.set(doc_hash, summary.model_dump())
+    finally:
+        lock.release()
 
     # Step 6: Store in cache, sync DocumentMetadata, and return
-    cache.set(doc_hash, summary.model_dump())
     try:
         from app.services.metadata_service import (
             HeaderMetadata,

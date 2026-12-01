@@ -1,3 +1,4 @@
+import html
 import json
 import logging
 from typing import Any
@@ -8,6 +9,8 @@ from app.core.config import get_settings
 from app.schemas.summary import SummarySchema
 
 logger = logging.getLogger(__name__)
+
+MAX_PAPER_CONTEXT_CHARS = 120_000
 
 SUMMARY_GENERATION_FAILED_MESSAGE = (
     "Failed to generate structured summary conforming to schema after retry."
@@ -29,6 +32,23 @@ class SummaryGenerationError(Exception):
     """Raised when structured summary generation fails after retrying."""
 
 
+def prepare_paper_context(text: str) -> str:
+    """Keep representative beginning, middle, and ending text within model limits."""
+    if len(text) <= MAX_PAPER_CONTEXT_CHARS:
+        return text
+    # shortcut: character sampling is not section-aware, replace with map-reduce for book-length documents.
+    middle = len(text) // 2
+    return "\n\n".join(
+        (
+            text[:60_000],
+            "[... middle excerpt ...]",
+            text[middle - 10_000 : middle + 10_000],
+            "[... final excerpt ...]",
+            text[-40_000:],
+        )
+    )
+
+
 async def generate_summary(text: str, client: Any) -> SummarySchema:
     """Generate a 5-section structured summary with strict schema validation and one retry.
 
@@ -45,9 +65,13 @@ async def generate_summary(text: str, client: Any) -> SummarySchema:
     settings = get_settings()
     model_name = settings.model_name
 
+    paper_context = html.escape(prepare_paper_context(text), quote=False)
     messages: list[dict[str, str]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"<PAPER_TEXT>\n{text}\n</PAPER_TEXT>"},
+        {
+            "role": "user",
+            "content": f"<PAPER_TEXT>\n{paper_context}\n</PAPER_TEXT>",
+        },
     ]
 
     schema_format = {

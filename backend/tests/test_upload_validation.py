@@ -4,11 +4,10 @@ from pathlib import Path
 
 import pymupdf
 import pytest
-from fastapi.testclient import TestClient
-
 from app.core.config import get_settings
 from app.core.dependencies import get_chroma_client, get_embedding_function
 from app.main import app
+from fastapi.testclient import TestClient
 
 
 def make_valid_pdf_bytes(text: str = "Valid research paper content") -> bytes:

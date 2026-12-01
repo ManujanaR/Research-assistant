@@ -867,7 +867,7 @@ def build_docx(
             pa = c_a.paragraphs[0]
             pa.paragraph_format.space_before = Pt(0)
             pa.paragraph_format.space_after = Pt(4.0)
-            ra_tag = pa.add_run("A (Grounded AI): ")
+            ra_tag = pa.add_run("A (Session transcript): ")
             _format_run(ra_tag, size=FONT_SIZE_BODY, bold=True, color=RGB_CYAN_ACCENT)
             ra_body = pa.add_run(str(a_text))
             _format_run(ra_body, size=FONT_SIZE_BODY, bold=False, color=RGB_TEXT_SLATE)

@@ -6,7 +6,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-
 from app.core.config import Settings, get_settings
 from app.core.dependencies import (
     get_llm_client,
@@ -17,6 +16,7 @@ from app.main import app
 from app.services.cache import SummaryCache
 from app.services.summarizer import SUMMARY_GENERATION_FAILED_MESSAGE
 from app.services.summary_service import InMemoryPaperTextStore
+
 from tests.conftest import AuthenticatedTestClient
 from tests.test_summarizer import VALID_SUMMARY_DICT, FakeOpenAIClient
 

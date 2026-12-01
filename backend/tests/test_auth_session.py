@@ -6,10 +6,6 @@ from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-
 from app.core.config import get_settings
 from app.db.session import Base, get_db
 from app.main import app
@@ -17,6 +13,9 @@ from app.models.user import User
 from app.services.auth_service import hash_password
 from app.services.rate_limiter import login_rate_limiter
 from app.services.token_service import create_access_token
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
 
 
 @pytest.fixture

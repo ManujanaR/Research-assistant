@@ -7,8 +7,6 @@ from typing import Any
 import chromadb
 import pymupdf
 import pytest
-from fastapi.testclient import TestClient
-
 from app.core.config import get_settings
 from app.core.dependencies import (
     get_chroma_client,
@@ -18,10 +16,13 @@ from app.core.dependencies import (
 )
 from app.main import app
 from app.services.qa import (
+    EMBEDDING_BATCH_SIZE,
     get_chroma_collection_name,
     index_document,
     retrieve,
 )
+from fastapi.testclient import TestClient
+
 from tests.test_summarizer import VALID_SUMMARY_DICT, FakeOpenAIClient
 
 
@@ -65,6 +66,20 @@ class CountingEmbedder:
                 vec[2] = 1.0
             embeddings.append(vec)
         return embeddings
+
+
+@pytest.mark.asyncio
+async def test_index_batches_large_embedding_requests(tmp_path: Path) -> None:
+    client = chromadb.PersistentClient(path=str(tmp_path / "batch_chroma"))
+    embedder = CountingEmbedder()
+    chunks = [
+        {"text": f"Chunk {index}", "page": index + 1}
+        for index in range(EMBEDDING_BATCH_SIZE + 1)
+    ]
+
+    await index_document("f" * 64, chunks, embedder, client=client)
+
+    assert embedder.call_count == 2
 
 
 @pytest.fixture

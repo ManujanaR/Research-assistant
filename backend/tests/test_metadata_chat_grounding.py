@@ -4,7 +4,6 @@ import json
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-
 from app.schemas.chat import ChatMessage
 from app.services.qa import (
     FALLBACK_GROUNDING_MESSAGE,
@@ -33,8 +32,8 @@ class FakeStream:
         return FakeStreamChunk(self.tokens.pop(0))
 
 
-def test_metadata_system_prompt_formatting() -> None:
-    """System prompt correctly formats metadata block and behavioral guidelines."""
+def test_metadata_context_formatting() -> None:
+    """Metadata is supplied as passive user context, below system instructions."""
     meta = {
         "title": "Attention Is All You Need",
         "authors": "Vaswani et al.",
@@ -42,11 +41,14 @@ def test_metadata_system_prompt_formatting() -> None:
         "detected_venue": "Conference on Neural Information Processing Systems",
         "publication_year": 2017,
     }
+    messages = assemble_chat_messages("Who published it?", [], metadata=meta)
     prompt = format_chat_system_prompt(meta)
-    assert "<DOCUMENT_METADATA>" in prompt
-    assert "Publisher: NeurIPS" in prompt
-    assert "Venue: Conference on Neural Information Processing Systems" in prompt
-    assert "Publication Year: 2017" in prompt
+    context = messages[-1]["content"]
+    assert "<DOCUMENT_METADATA>" not in prompt
+    assert "<DOCUMENT_METADATA>" in context
+    assert "Publisher: NeurIPS" in context
+    assert "Venue: Conference on Neural Information Processing Systems" in context
+    assert "Publication Year: 2017" in context
     assert "Behavioral Guidelines:" in prompt
     assert "Conversational Banter & Casual Energy:" in prompt
     assert "Bibliographic & Metadata Queries:" in prompt
@@ -78,10 +80,11 @@ def test_assemble_chat_messages_includes_metadata_and_excerpts() -> None:
     system_msg = messages[0]["content"]
     user_msg = messages[1]["content"]
 
-    assert "Publisher: IEEE" in system_msg
-    assert "<RETRIEVED_CHUNKS>" in system_msg
-    assert "[Page 3]" in system_msg
-    assert "We use 8 attention heads" in system_msg
+    assert "Publisher: IEEE" not in system_msg
+    assert "Publisher: IEEE" in user_msg
+    assert "<RETRIEVED_CHUNKS>" in user_msg
+    assert "[Page 3]" in user_msg
+    assert "We use 8 attention heads" in user_msg
     assert "Question: Who is the publisher?" in user_msg
 
 

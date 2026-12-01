@@ -8,7 +8,6 @@ from typing import Any
 
 import chromadb
 import pytest
-
 from app.core.config import get_settings
 from app.core.dependencies import (
     get_chat_llm_client,
@@ -23,6 +22,7 @@ from app.services.qa import (
     retrieve,
 )
 from app.services.query_rewriter import REWRITE_INSTRUCTION, rewrite_query
+
 from tests.conftest import AuthenticatedTestClient
 
 
@@ -1242,9 +1242,10 @@ def test_contextual_query_rewriting_broad_and_offtopic_e2e(
         sys_text = messages[0]["content"] if messages else ""
         user_msg = messages[-1]["content"] if messages else ""
 
-        # Verify scope is passed to classifier / rewriter
-        assert "Paper Scope (Title & Abstract):" in sys_text
-        assert "Impact of COVID-19 on Student Outcomes" in sys_text
+        # Verify scope is passive user context, not a system instruction.
+        assert "Impact of COVID-19 on Student Outcomes" not in sys_text
+        assert "<PAPER_SCOPE>" in user_msg
+        assert "Impact of COVID-19 on Student Outcomes" in user_msg
 
         # 1. Broad query contextualisation
         if "covid-19" in user_msg.lower():
@@ -1308,7 +1309,8 @@ def test_contextual_query_rewriting_broad_and_offtopic_e2e(
         answer_call_broad = fake_client.stream_calls[0]
         broad_messages = answer_call_broad["messages"]
         system_prompt_broad = broad_messages[0]["content"]
-        assert chunk_text in system_prompt_broad
+        assert chunk_text not in system_prompt_broad
+        assert chunk_text in broad_messages[-1]["content"]
 
         # Streamed answer must be grounded on the retrieved chunk
         events_broad = parse_sse_events(res_broad.text)
@@ -1350,14 +1352,14 @@ def test_contextual_query_rewriting_broad_and_offtopic_e2e(
         assert len(fake_client.stream_calls) >= 2
         # First call answer prompt must contain raw user string "covid-19"
         broad_user_msg = broad_messages[-1]["content"]
-        assert broad_user_msg == "Question: covid-19"
+        assert broad_user_msg.endswith("Question: covid-19")
         assert "Question: covid-19" in broad_user_msg
         assert "COVID-19 student outcomes impact" not in broad_user_msg
 
         # Second call answer prompt must contain raw user string "how to bake a cake"
         answer_call_cake = fake_client.stream_calls[1]
         cake_user_msg = answer_call_cake["messages"][-1]["content"]
-        assert cake_user_msg == "Question: how to bake a cake"
+        assert cake_user_msg.endswith("Question: how to bake a cake")
 
     finally:
         app.dependency_overrides.clear()
@@ -1475,7 +1477,7 @@ def test_sinhala_question_triggers_language_policy_and_preserves_technical_terms
         )
 
         # Raw user question in Sinhala passed directly to user turn
-        assert messages[-1]["content"] == f"Question: {sinhala_question}"
+        assert messages[-1]["content"].endswith(f"Question: {sinhala_question}")
 
         # Stream output verification: native script answer with English terms preserved
         events = parse_sse_events(response.text)
@@ -1644,7 +1646,9 @@ def test_romanised_question_directed_to_native_script_without_slang(
         )
 
         # Raw Romanised question passed to LLM
-        assert stream_call["messages"][-1]["content"] == f"Question: {romanised_query}"
+        assert stream_call["messages"][-1]["content"].endswith(
+            f"Question: {romanised_query}"
+        )
 
         # Streamed output is in native script with English terms preserved
         events = parse_sse_events(response.text)

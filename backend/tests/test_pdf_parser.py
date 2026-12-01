@@ -2,7 +2,6 @@ from pathlib import Path
 
 import pymupdf
 import pytest
-
 from app.services.pdf_parser import (
     NoExtractableTextError,
     PdfParseError,
@@ -145,23 +144,12 @@ def test_sentence_boundary_chunking_never_cuts_sentences() -> None:
         assert text.endswith("in full detail.")
 
 
-def test_sample_short_pdf_placeholder() -> None:
-    """Placeholder test for sample_short.pdf to be supplied by user."""
-    short_path = FIXTURES_DIR / "sample_short.pdf"
-    if not short_path.exists():
-        pytest.skip("sample_short.pdf fixture pending supply by user")
+def test_tracked_text_paper_fixture_parses() -> None:
+    paper_path = FIXTURES_DIR / "sample_text_paper.pdf"
 
-    parsed = parse_pdf(short_path.read_bytes())
-    assert parsed.page_count > 0
-    assert len(parsed.chunks) > 0
+    parsed = parse_pdf(paper_path.read_bytes())
+    full_text = " ".join(chunk["text"] for chunk in parsed.chunks)
 
-
-def test_sample_standard_pdf_placeholder() -> None:
-    """Placeholder test for sample_standard.pdf to be supplied by user."""
-    standard_path = FIXTURES_DIR / "sample_standard.pdf"
-    if not standard_path.exists():
-        pytest.skip("sample_standard.pdf fixture pending supply by user")
-
-    parsed = parse_pdf(standard_path.read_bytes())
-    assert parsed.page_count > 0
-    assert len(parsed.chunks) > 0
+    assert parsed.page_count == 1
+    assert "A Small Study of Retrieval Quality" in full_text
+    assert "Embedding retrieval achieved 91 percent" in full_text

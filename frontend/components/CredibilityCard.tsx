@@ -57,7 +57,7 @@ export function CredibilityCard({ docHash }: CredibilityCardProps) {
         const res = await getDocumentCredibility(docHash);
         setData(res);
 
-        if (res.status === "completed" || res.status === "error") {
+        if (res.status === "completed" || res.status === "failed") {
           if (intervalRef.current) clearInterval(intervalRef.current);
           if (timeoutRef.current) clearTimeout(timeoutRef.current);
           setIsLoading(false);
@@ -90,7 +90,7 @@ export function CredibilityCard({ docHash }: CredibilityCardProps) {
   }
 
   // Timeout or Error State
-  if (isTimeout || hasError) {
+  if (isTimeout || hasError || data?.status === "failed") {
     return (
       <div
         data-testid="credibility-card-error"

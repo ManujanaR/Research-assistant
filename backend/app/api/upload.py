@@ -1,6 +1,5 @@
+import asyncio
 import logging
-import os
-import tempfile
 from typing import Annotated, Any
 
 import openai
@@ -58,6 +57,16 @@ async def run_credibility_in_background(
         )
     except Exception as exc:  # noqa: BLE001
         logger.warning("Background credibility task failed for %s: %s", doc_hash, exc)
+        db.rollback()
+        record = (
+            db.query(DocumentCredibility)
+            .filter(DocumentCredibility.doc_hash == doc_hash)
+            .first()
+        )
+        if record is not None:
+            record.status = "failed"
+            record.external_check = "error"
+            db.commit()
     finally:
         db.close()
 
@@ -109,6 +118,16 @@ async def upload_document(
                 db.add(cred_record)
                 db.commit()
 
+            if cred_record.status != "completed":
+                cred_record.status = "processing"
+                db.commit()
+                background_tasks.add_task(
+                    run_credibility_in_background,
+                    doc_hash=doc_hash,
+                    page_1_text=existing_text[:8000],
+                    full_text=existing_text,
+                )
+
             coll_meta = existing_collection.metadata or {}
             chunk_count = existing_collection.count()
             page_count = coll_meta.get("page_count")
@@ -125,20 +144,15 @@ async def upload_document(
                 ocr_used=ocr_used,
             )
 
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as temp_file:
-        temp_path = temp_file.name
-        temp_file.write(file_bytes)
-        temp_file.flush()
+    # Parse PDF outside the event loop; OCR may take up to OCR_TIMEOUT_SECONDS.
+    try:
+        parsed_doc = await asyncio.to_thread(parse_pdf, file_bytes)
+    except NoExtractableTextError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except PdfParseError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     try:
-        # Parse PDF
-        try:
-            parsed_doc = parse_pdf(file_bytes)
-        except NoExtractableTextError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        except PdfParseError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-
         # Dynamic header metadata extraction (fails safely to nulls)
         header_metadata = await extract_header_metadata(
             parsed_doc.header_block, client=llm_client
@@ -235,8 +249,4 @@ async def upload_document(
             ocr_used=parsed_doc.ocr_used,
         )
     finally:
-        if os.path.exists(temp_path):
-            try:
-                os.unlink(temp_path)
-            except OSError:
-                pass
+        await file.close()

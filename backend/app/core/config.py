@@ -62,7 +62,6 @@ class Settings(BaseSettings):
     credibility_cache_dir: str = Field(
         default=".cache/credibility", alias="CREDIBILITY_CACHE_DIR"
     )
-    semantic_scholar_api_key: str = Field(default="", alias="SEMANTIC_SCHOLAR_API_KEY")
     chroma_dir: str = Field(default=".chroma", alias="CHROMA_DIR")
     ocr_enabled: bool = Field(default=True, alias="OCR_ENABLED")
     ocr_timeout_seconds: int = Field(default=120, gt=0, alias="OCR_TIMEOUT_SECONDS")

@@ -6,14 +6,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import fitz  # PyMuPDF
 import pytest
-from pydantic import BaseModel
-
 from app.services.metadata_service import (
     HeaderMetadata,
     extract_header_metadata,
     get_document_metadata,
 )
 from app.services.pdf_parser import parse_pdf
+from pydantic import BaseModel
+
 from tests.conftest import AuthenticatedTestClient
 
 
