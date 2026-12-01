@@ -1,6 +1,6 @@
 # Research Assistant
 
-A full-stack research assistant application designed for researchers, scientists, and engineers. Upload academic papers in PDF format, receive an instant, structured 5-section summary, evaluate academic credibility metrics, inspect documents via an integrated PDF viewer, export executive reports to Microsoft Word (`.docx`), and converse through an interactive natural-language chat interface grounded in the paper's contents with page-level citations and multi-section dual-pass retrieval.
+A full-stack research assistant application designed for researchers, scientists, and engineers. Upload one to five academic papers per workspace, receive per-paper structured summaries, evaluate academic credibility metrics, inspect documents via an integrated PDF viewer, export single-paper or workspace reports to Microsoft Word (`.docx`), and converse through an interactive natural-language chat interface grounded in the selected papers with document- and page-level citations.
 
 [![Specification](https://img.shields.io/badge/Docs-Specification-blue)](docs/spec.md)
 [![Architecture Design](https://img.shields.io/badge/Docs-Architecture%20Design-green)](docs/design.md)
@@ -51,6 +51,7 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 - **Structured 5-Section Summary**: Generates *Title/Abstract*, *Problem*, *Methodology*, *Results*, and *Conclusion* with strict Pydantic validation and persistent disk caching.
 - **Cross-Section Comparison & Dual-Pass Retrieval**: Answers comparative queries (e.g. Abstract vs. Results) using structured intent classification and dual-pass chunk retrieval.
 - **Interactive Persona Modes**: **Reader Mode** stays strictly evidence-based, while **Author Mode** separates explicit limitations from clearly labeled, document-grounded critique and requirements gaps.
+- **Multi-Paper Workspaces**: Upload 1–5 papers, select the exact chat scope, compare related or unrelated work safely, and retain paper identity in every citation and workspace export.
 - **Executive Word Export (`.docx`)**: One-click download of styled `.docx` reports containing paper metadata, executive summary, and full Q&A transcripts.
 - **Academic Credibility Scoring**: Real-time bibliometric verification (h-index, citation count, open access status) queried strictly by title/DOI via OpenAlex.
 - **Built-in PDF Viewer**: Side-by-side reading of the original paper in a responsive drawer with automated memory cleanup.

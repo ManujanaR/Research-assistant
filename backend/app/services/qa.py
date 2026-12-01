@@ -64,6 +64,12 @@ Behavioral Guidelines:
    - If you are not confident in the native-script rendering of a technical term, keep that term in English.
    - Grounding is unchanged: answers come only from the retrieved passages, in any language.
    - The fallback sentence stays exactly as it is in English ("The uploaded paper does not contain information to answer this question.") for every language. Do not translate it.
+
+6. Multiple Documents:
+   - Every excerpt label identifies its source document. Never attribute one document's evidence to another.
+   - Include only documents relevant to the question unless the user explicitly requests all selected documents.
+   - For cross-document comparisons, describe each document independently before any synthesis. Label synthesis clearly and do not directly compare incompatible metrics.
+   - If selected documents cover unrelated topics, state that plainly and compare only a user-requested shared dimension such as methodology, evidence, evaluation, or limitations.
 """
 
 AUTHOR_MODE_INSTRUCTIONS = """
@@ -86,6 +92,8 @@ class RetrievedChunk:
     page: int
     distance: float
     id: str = ""
+    doc_hash: str = ""
+    document_title: str = ""
 
 
 class EmbeddingDimensionMismatchError(ValueError):
@@ -502,15 +510,22 @@ def extract_sources(
     """Deduplicate sources by (page_number, snippet) preserving distance order, returning at most max_sources."""
     sorted_chunks = sorted(chunks, key=lambda c: c.distance)
     sources: list[ChatSource] = []
-    seen: set[tuple[int | None, str]] = set()
+    seen: set[tuple[str, int | None, str]] = set()
     for chunk in sorted_chunks:
         snippet = extract_snippet(chunk.text, question=question)
         if not snippet:
             continue
-        key = (chunk.page, snippet)
+        key = (chunk.doc_hash, chunk.page, snippet)
         if key not in seen:
             seen.add(key)
-            sources.append(ChatSource(page_number=chunk.page, snippet=snippet))
+            sources.append(
+                ChatSource(
+                    page_number=chunk.page,
+                    snippet=snippet,
+                    doc_hash=chunk.doc_hash or None,
+                    document_title=chunk.document_title or None,
+                )
+            )
             if len(sources) >= max_sources:
                 break
     return sources
@@ -519,6 +534,22 @@ def extract_sources(
 def format_metadata_block(metadata: dict[str, Any] | None = None) -> str:
     """Format document metadata into a <DOCUMENT_METADATA> block."""
     meta = metadata or {}
+    documents = meta.get("documents")
+    if isinstance(documents, list):
+        parts = []
+        for index, document in enumerate(documents, start=1):
+            if not isinstance(document, dict):
+                continue
+            parts.append(
+                f"Document {index}:\n"
+                f"Hash: {html.escape(str(document.get('doc_hash') or 'Not specified'), quote=False)}\n"
+                f"Title: {html.escape(str(document.get('title') or 'Not specified'), quote=False)}\n"
+                f"Authors: {html.escape(str(document.get('authors') or 'Not specified'), quote=False)}\n"
+                f"Publisher: {html.escape(str(document.get('detected_publisher') or 'Not specified'), quote=False)}\n"
+                f"Venue: {html.escape(str(document.get('detected_venue') or 'Not specified'), quote=False)}\n"
+                f"Publication Year: {html.escape(str(document.get('publication_year') or 'Not specified'), quote=False)}"
+            )
+        return "<DOCUMENT_METADATA>\n" + "\n\n".join(parts) + "\n</DOCUMENT_METADATA>"
     title = html.escape(str(meta.get("title") or "Not specified"), quote=False)
     authors = html.escape(str(meta.get("authors") or "Not specified"), quote=False)
     publisher = html.escape(
@@ -544,7 +575,12 @@ def format_retrieved_chunks(chunks: list[RetrievedChunk] | None = None) -> str:
         return "<RETRIEVED_CHUNKS>\n(No relevant excerpts found)\n</RETRIEVED_CHUNKS>"
     parts: list[str] = []
     for c in chunks:
-        parts.append(f"[Page {c.page}]\n{html.escape(c.text, quote=False)}")
+        source = (
+            f"{c.document_title or c.doc_hash} — "
+            if c.document_title or c.doc_hash
+            else ""
+        )
+        parts.append(f"[{source}Page {c.page}]\n{html.escape(c.text, quote=False)}")
     return "<RETRIEVED_CHUNKS>\n" + "\n\n".join(parts) + "\n</RETRIEVED_CHUNKS>"
 
 
@@ -597,6 +633,7 @@ async def stream_chat_response(
     sources: list[ChatSource],
     client: Any,
     question: str = "",
+    max_sources: int = 3,
 ) -> AsyncIterator[str]:
     """Stream chat response tokens, followed by sources and completion signal in SSE format."""
     settings = get_settings()
@@ -629,7 +666,7 @@ async def stream_chat_response(
         if not should_send_sources(full_answer, sources, question=question):
             sources_payload: list[dict[str, Any]] = []
         else:
-            sources_payload = [s.model_dump() for s in sources[:3]]
+            sources_payload = [s.model_dump() for s in sources[:max_sources]]
 
         yield f"event: sources\ndata: {json.dumps(sources_payload)}\n\n"
         yield f"event: done\ndata: {json.dumps({})}\n\n"
@@ -986,11 +1023,13 @@ def assemble_overview_messages(
     message: str,
     history: list[ChatMessage],
     context_text: str,
+    persona: str = "reader",
 ) -> list[dict[str, str]]:
     """Assemble overview chat messages with overview system prompt, last 3 turns, and paper text."""
-    messages: list[dict[str, str]] = [
-        {"role": "system", "content": OVERVIEW_SYSTEM_PROMPT}
-    ]
+    system_prompt = OVERVIEW_SYSTEM_PROMPT
+    if persona == "author":
+        system_prompt += "\n" + AUTHOR_MODE_INSTRUCTIONS
+    messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
     recent_history = history[-6:] if history else []
     for msg in recent_history:
         messages.append({"role": msg.role, "content": msg.content})

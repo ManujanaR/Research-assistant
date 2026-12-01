@@ -42,6 +42,11 @@ export default function Home() {
   const [isCheckingSession, setIsCheckingSession] = useState(true);
 
   const [uploadResult, setUploadResult] = useState<UploadResponse | null>(null);
+  const [documents, setDocuments] = useState<UploadResponse[]>([]);
+  const [selectedDocHashes, setSelectedDocHashes] = useState<string[]>([]);
+  const [summariesByDoc, setSummariesByDoc] = useState<
+    Record<string, SummaryResponse>
+  >({});
   const [summary, setSummary] = useState<SummaryResponse | null>(null);
   const [isSummaryLoading, setIsSummaryLoading] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
@@ -67,14 +72,24 @@ export default function Home() {
     }
   };
 
+  const handleAddPaper = () => {
+    if (documents.length < 5) handleTriggerUpload();
+  };
+
   // Lift chat messages state keyed by active document ID for the session (in-memory React state)
   const [chatMessagesByDoc, setChatMessagesByDoc] = useState<
     Record<string, MessageWithSources[]>
   >({});
 
   const activeDocHash = uploadResult?.doc_hash ?? "";
-  const currentChatMessages = activeDocHash
-    ? chatMessagesByDoc[activeDocHash] ?? []
+  const chatScope = selectedDocHashes.length
+    ? selectedDocHashes
+    : activeDocHash
+      ? [activeDocHash]
+      : [];
+  const chatScopeKey = chatScope.slice().sort().join(":");
+  const currentChatMessages = chatScopeKey
+    ? chatMessagesByDoc[chatScopeKey] ?? []
     : [];
 
   const handleChatMessagesChange = (
@@ -82,14 +97,14 @@ export default function Home() {
       | MessageWithSources[]
       | ((prev: MessageWithSources[]) => MessageWithSources[])
   ) => {
-    if (!activeDocHash) return;
+    if (!chatScopeKey) return;
     setChatMessagesByDoc((prev) => {
-      const prevMessages = prev[activeDocHash] ?? [];
+      const prevMessages = prev[chatScopeKey] ?? [];
       const nextMessages =
         typeof updater === "function" ? updater(prevMessages) : updater;
       return {
         ...prev,
-        [activeDocHash]: nextMessages,
+        [chatScopeKey]: nextMessages,
       };
     });
   };
@@ -99,6 +114,7 @@ export default function Home() {
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [isPdfViewerOpen, setIsPdfViewerOpen] = useState(false);
   const currentBlobUrlRef = useRef<string | null>(null);
+  const blobUrlsByDocRef = useRef<Record<string, string>>({});
   const viewPdfButtonRef = useRef<HTMLButtonElement | null>(null);
 
   // Desktop summary panel adjustable width (default 380px, min 280px, max 700px)
@@ -175,9 +191,6 @@ export default function Home() {
       if (target && target.type === "file" && target.files && target.files.length > 0) {
         const file = target.files[0];
         if (file && file.type === "application/pdf") {
-          if (currentBlobUrlRef.current) {
-            URL.revokeObjectURL(currentBlobUrlRef.current);
-          }
           const url = URL.createObjectURL(file);
           currentBlobUrlRef.current = url;
           setPdfBlobUrl(url);
@@ -188,9 +201,6 @@ export default function Home() {
     const handleFileDrop = (e: DragEvent) => {
       const files = e.dataTransfer?.files;
       if (files && files.length > 0 && files[0].type === "application/pdf") {
-        if (currentBlobUrlRef.current) {
-          URL.revokeObjectURL(currentBlobUrlRef.current);
-        }
         const url = URL.createObjectURL(files[0]);
         currentBlobUrlRef.current = url;
         setPdfBlobUrl(url);
@@ -211,14 +221,14 @@ export default function Home() {
     summaryAbortControllerRef.current = summaryController;
     activeUploadHashRef.current = result.doc_hash;
     setIsIndexing(false);
-    // Switching documents clears previous document's messages
-    if (uploadResult?.doc_hash && uploadResult.doc_hash !== result.doc_hash) {
-      setChatMessagesByDoc((prev) => {
-        const copy = { ...prev };
-        delete copy[uploadResult.doc_hash];
-        return copy;
-      });
+    setDocuments((prev) => {
+      const existing = prev.find((document) => document.doc_hash === result.doc_hash);
+      return existing ? prev : [...prev, result].slice(0, 5);
+    });
+    if (currentBlobUrlRef.current) {
+      blobUrlsByDocRef.current[result.doc_hash] = currentBlobUrlRef.current;
     }
+    setSelectedDocHashes([result.doc_hash]);
     setSummary(null);
     setUploadResult(result);
     setIsSummaryLoading(true);
@@ -232,6 +242,7 @@ export default function Home() {
       );
       if (activeUploadHashRef.current === result.doc_hash) {
         setSummary(summaryData);
+        setSummariesByDoc((prev) => ({ ...prev, [result.doc_hash]: summaryData }));
       }
     } catch (err) {
       if (summaryController.signal.aborted) return;
@@ -255,18 +266,72 @@ export default function Home() {
     summaryAbortControllerRef.current?.abort();
     summaryAbortControllerRef.current = null;
     setIsIndexing(false);
-    if (currentBlobUrlRef.current) {
-      URL.revokeObjectURL(currentBlobUrlRef.current);
-      currentBlobUrlRef.current = null;
-    }
+    Object.values(blobUrlsByDocRef.current).forEach((url) => URL.revokeObjectURL(url));
+    blobUrlsByDocRef.current = {};
+    currentBlobUrlRef.current = null;
     setPdfBlobUrl(null);
     setIsPdfViewerOpen(false);
     setUploadResult(null);
+    setDocuments([]);
+    setSelectedDocHashes([]);
+    setSummariesByDoc({});
     setSummary(null);
     setSummaryError(null);
     setIsSummaryLoading(false);
     setActiveTab("chat");
     setChatMessagesByDoc({});
+  };
+
+  const handleSelectDocument = (docHash: string) => {
+    const document = documents.find((item) => item.doc_hash === docHash);
+    if (!document) return;
+    setUploadResult(document);
+    const blobUrl = blobUrlsByDocRef.current[docHash] ?? null;
+    currentBlobUrlRef.current = blobUrl;
+    setPdfBlobUrl(blobUrl);
+    setSummary(summariesByDoc[docHash] ?? null);
+    setSummaryError(null);
+    setIsSummaryLoading(false);
+  };
+
+  const handleToggleDocument = (docHash: string) => {
+    setSelectedDocHashes((prev) => {
+      if (prev.includes(docHash)) {
+        return prev.length === 1 ? prev : prev.filter((hash) => hash !== docHash);
+      }
+      return prev.length >= 5 ? prev : [...prev, docHash];
+    });
+  };
+
+  const handleRemoveDocument = (docHash: string) => {
+    const remaining = documents.filter((document) => document.doc_hash !== docHash);
+    setDocuments(remaining);
+    setSelectedDocHashes((prev) => {
+      const selected = prev.filter((hash) => hash !== docHash);
+      return selected.length ? selected : remaining[0] ? [remaining[0].doc_hash] : [];
+    });
+    setSummariesByDoc((prev) => {
+      const next = { ...prev };
+      delete next[docHash];
+      return next;
+    });
+    const blobUrl = blobUrlsByDocRef.current[docHash];
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    delete blobUrlsByDocRef.current[docHash];
+
+    if (uploadResult?.doc_hash === docHash) {
+      summaryAbortControllerRef.current?.abort();
+      summaryAbortControllerRef.current = null;
+      const nextDocument = remaining[0] ?? null;
+      activeUploadHashRef.current = nextDocument?.doc_hash ?? "";
+      setUploadResult(nextDocument);
+      setSummary(nextDocument ? summariesByDoc[nextDocument.doc_hash] ?? null : null);
+      const nextBlobUrl = nextDocument
+        ? blobUrlsByDocRef.current[nextDocument.doc_hash] ?? null
+        : null;
+      currentBlobUrlRef.current = nextBlobUrl;
+      setPdfBlobUrl(nextBlobUrl);
+    }
   };
 
   const handleSignOut = () => {
@@ -358,11 +423,12 @@ export default function Home() {
       />
 
       <ExportButton
-        docHash={summary ? uploadResult?.doc_hash : null}
+        docHashes={chatScope.filter((hash) => Boolean(summariesByDoc[hash]))}
         messages={currentChatMessages.slice(-200).map((m) => ({
           role: m.role,
           text: m.content,
           sources: m.sources,
+          scope_document_hashes: m.scopeDocumentHashes,
         }))}
       />
 
@@ -400,6 +466,12 @@ export default function Home() {
             fileInputRef={fileInputRef}
             onIndexingStart={() => setIsIndexing(true)}
             onUploadError={() => setIsIndexing(false)}
+            documents={documents}
+            selectedDocHashes={chatScope}
+            onSelectDocument={handleSelectDocument}
+            onToggleDocument={handleToggleDocument}
+            onAddPaper={handleAddPaper}
+            onRemoveDocument={handleRemoveDocument}
           />
         </aside>
 
@@ -410,6 +482,7 @@ export default function Home() {
         >
           <ChatPanel
             docHash={uploadResult?.doc_hash ?? ""}
+            docHashes={chatScope}
             documentStatus={documentStatus}
             onUploadClick={handleTriggerUpload}
             fileInputRef={fileInputRef}
@@ -453,6 +526,12 @@ export default function Home() {
               fileInputRef={fileInputRef}
               onIndexingStart={() => setIsIndexing(true)}
               onUploadError={() => setIsIndexing(false)}
+              documents={documents}
+              selectedDocHashes={chatScope}
+              onSelectDocument={handleSelectDocument}
+              onToggleDocument={handleToggleDocument}
+              onAddPaper={handleAddPaper}
+              onRemoveDocument={handleRemoveDocument}
             />
           </div>
           <div
@@ -461,6 +540,7 @@ export default function Home() {
           >
             <ChatPanel
               docHash={uploadResult?.doc_hash ?? ""}
+              docHashes={chatScope}
               documentStatus={documentStatus}
               onUploadClick={handleTriggerUpload}
               fileInputRef={fileInputRef}

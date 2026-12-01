@@ -20,7 +20,7 @@ from app.models.document import DocumentMetadata
 from app.models.user import User
 from app.schemas.export import ExportMessage, ExportRequest
 from app.services.cache import SummaryCache
-from app.services.export_service import build_docx
+from app.services.export_service import build_docx, build_multi_docx
 from app.services.ownership_service import is_owner
 
 logger = logging.getLogger(__name__)
@@ -34,16 +34,19 @@ UNKNOWN_DOC_DETAIL = "Document not found. Upload the PDF first."
 
 
 def _verify_export_sources(
-    messages: list[ExportMessage], valid_pages: set[int]
+    messages: list[ExportMessage], valid_pages: set[int] | dict[str, set[int]]
 ) -> list[ExportMessage]:
+    def is_valid(source: object) -> bool:
+        page = getattr(source, "page_number", None)
+        if isinstance(valid_pages, set):
+            return page in valid_pages
+        source_hash = getattr(source, "doc_hash", None)
+        return bool(source_hash and page in valid_pages.get(source_hash, set()))
+
     return [
         message.model_copy(
             update={
-                "sources": [
-                    source
-                    for source in message.sources
-                    if source.page_number in valid_pages
-                ]
+                "sources": [source for source in message.sources if is_valid(source)]
             }
         )
         for message in messages
@@ -59,96 +62,135 @@ async def export_report(
 ) -> Response:
     """Export summary and conversation turns to an editable Word document (.docx)."""
     start_time = time.perf_counter()
-    doc_hash = request.doc_hash
+    doc_hashes = request.document_hashes
+    primary_hash = doc_hashes[0]
 
     # Step 1: Check ownership before reading the summary
-    if not is_owner(doc_hash, current_user.id, db=db):
+    if any(not is_owner(doc_hash, current_user.id, db=db) for doc_hash in doc_hashes):
         raise HTTPException(
             status_code=404,
             detail=UNKNOWN_DOC_DETAIL,
         )
 
     # Step 2: Load summary from existing cache or text-store path
-    cached = cache.get(doc_hash)
-    if cached is None:
+    summaries = {doc_hash: cache.get(doc_hash) for doc_hash in doc_hashes}
+    if any(summary is None for summary in summaries.values()):
         raise HTTPException(
             status_code=404,
             detail=UNKNOWN_DOC_DETAIL,
         )
 
     # Step 3: Query metadata and credibility if present in database
-    metadata = (
-        db.query(DocumentMetadata).filter(DocumentMetadata.doc_hash == doc_hash).first()
-    )
-    credibility = (
-        db.query(DocumentCredibility)
+    metadata_by_hash = {
+        doc_hash: db.query(DocumentMetadata)
+        .filter(DocumentMetadata.doc_hash == doc_hash)
+        .first()
+        for doc_hash in doc_hashes
+    }
+    credibility_by_hash = {
+        doc_hash: db.query(DocumentCredibility)
         .filter(DocumentCredibility.doc_hash == doc_hash)
         .first()
-    )
+        for doc_hash in doc_hashes
+    }
 
     # Step 4: Resolve page and chunk metrics locally
-    pages = 1
-    chunks = 0
-    valid_source_pages: set[int] = set()
-    try:
-        from app.services.qa import (
-            get_chroma_collection_name,
-            get_document_page_count,
-        )
+    valid_source_pages: dict[str, set[int]] = {}
+    metrics_by_hash: dict[str, dict[str, int]] = {}
+    for doc_hash in doc_hashes:
+        pages = 1
+        chunks = 0
+        try:
+            from app.services.qa import (
+                get_chroma_collection_name,
+                get_document_page_count,
+            )
 
-        pages = get_document_page_count(doc_hash)
-        import chromadb
-        from chromadb.errors import ChromaError
+            pages = get_document_page_count(doc_hash)
+            import chromadb
+            from chromadb.errors import ChromaError
 
-        settings = get_settings()
-        client = chromadb.PersistentClient(path=settings.chroma_dir)
-        coll = client.get_collection(get_chroma_collection_name(doc_hash))
-        chunks = coll.count()
-        stored = coll.get(include=["metadatas"])
-        valid_source_pages = {
-            int(meta["page"])
-            for meta in (stored.get("metadatas") or [])
-            if isinstance(meta, dict) and "page" in meta
-        }
-    except (
-        ChromaError,
-        ValueError,
-        KeyError,
-        OSError,
-        RuntimeError,
-        AttributeError,
-    ) as exc:
-        logger.debug(
-            "Local doc_metrics resolution fallback for %s: %s", doc_hash[:8], exc
-        )
+            settings = get_settings()
+            client = chromadb.PersistentClient(path=settings.chroma_dir)
+            coll = client.get_collection(get_chroma_collection_name(doc_hash))
+            chunks = coll.count()
+            stored = coll.get(include=["metadatas"])
+            valid_source_pages[doc_hash] = {
+                int(meta["page"])
+                for meta in (stored.get("metadatas") or [])
+                if isinstance(meta, dict) and "page" in meta
+            }
+        except (
+            ChromaError,
+            ValueError,
+            KeyError,
+            OSError,
+            RuntimeError,
+            AttributeError,
+        ) as exc:
+            logger.debug(
+                "Local doc_metrics resolution fallback for %s: %s",
+                doc_hash[:8],
+                exc,
+            )
+        metrics_by_hash[doc_hash] = {"pages": pages, "chunks": chunks}
 
-    doc_metrics = {"pages": pages, "chunks": chunks}
-    verified_messages = _verify_export_sources(request.messages, valid_source_pages)
+    verification_pages: set[int] | dict[str, set[int]] = valid_source_pages
+    if len(doc_hashes) == 1:
+        verification_pages = valid_source_pages.get(primary_hash, set())
+    verified_messages = _verify_export_sources(request.messages, verification_pages)
 
     # Step 5: Build Word document (.docx) in memory
-    paper_filename = f"{doc_hash[:8]}.pdf"
     date_str = datetime.now(UTC).strftime("%B %d, %Y")
-    docx_bytes = await asyncio.to_thread(
-        build_docx,
-        cached,
-        paper_filename,
-        date_str,
-        verified_messages,
-        doc_metrics,
-        credibility,
-        metadata,
-    )
+    if len(doc_hashes) == 1:
+        docx_bytes = await asyncio.to_thread(
+            build_docx,
+            summaries[primary_hash],
+            f"{primary_hash[:8]}.pdf",
+            date_str,
+            verified_messages,
+            metrics_by_hash[primary_hash],
+            credibility_by_hash[primary_hash],
+            metadata_by_hash[primary_hash],
+        )
+    else:
+        papers = []
+        for doc_hash in doc_hashes:
+            summary = summaries[doc_hash]
+            metadata = metadata_by_hash[doc_hash]
+            header = summary.get("header", {}) if isinstance(summary, dict) else {}
+            title = (
+                (metadata.title if metadata and metadata.title else None)
+                or header.get("title")
+                or doc_hash[:8]
+            )
+            papers.append(
+                {
+                    "doc_hash": doc_hash,
+                    "title": title,
+                    "summary": summary,
+                    "metadata": metadata,
+                    "credibility": credibility_by_hash[doc_hash],
+                }
+            )
+        docx_bytes = await asyncio.to_thread(
+            build_multi_docx, papers, date_str, verified_messages
+        )
 
     duration = time.perf_counter() - start_time
     # Security requirement: Never log document text or chat transcripts
     logger.info(
         "Export generated for doc_hash=%s: messages=%d, duration=%.4fs",
-        doc_hash[:8],
+        primary_hash[:8],
         len(request.messages),
         duration,
     )
 
-    attachment_filename = f"research-report-{doc_hash[:8]}.docx"
+    attachment_filename = (
+        f"research-report-{primary_hash[:8]}.docx"
+        if len(doc_hashes) == 1
+        else "research-workspace-report.docx"
+    )
     return Response(
         content=docx_bytes,
         media_type=DOCX_MEDIA_TYPE,

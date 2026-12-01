@@ -32,6 +32,8 @@ export interface ChatMessage {
 export interface ChatSource {
   page_number: number | null;
   snippet: string;
+  doc_hash?: string | null;
+  document_title?: string | null;
 }
 
 export interface UserResponse {
@@ -49,12 +51,15 @@ export interface ProfileResponse {
 export interface ExportSource {
   page_number?: number | null;
   snippet?: string | null;
+  doc_hash?: string | null;
+  document_title?: string | null;
 }
 
 export interface ExportMessage {
   role: "user" | "assistant";
   text: string;
   sources?: ExportSource[];
+  scope_document_hashes?: string[];
 }
 
 export interface ExportResponse {
@@ -76,7 +81,8 @@ export class ApiError extends Error {
 }
 
 export interface StreamChatParams {
-  doc_hash: string;
+  doc_hash?: string;
+  doc_hashes?: string[];
   message: string;
   history?: ChatMessage[];
   persona?: "reader" | "author";
@@ -401,7 +407,9 @@ export async function streamChat(
       },
       credentials: "include",
       body: JSON.stringify({
-        doc_hash: params.doc_hash,
+        ...(params.doc_hashes
+          ? { doc_hashes: params.doc_hashes }
+          : { doc_hash: params.doc_hash }),
         message: params.message,
         history: params.history ?? [],
         persona: params.persona ?? "reader",
@@ -519,7 +527,7 @@ export async function streamChat(
 }
 
 export async function exportReport(
-  docHash: string,
+  docHash: string | string[],
   messages: ExportMessage[] = []
 ): Promise<ExportResponse> {
   let response: Response;
@@ -531,7 +539,9 @@ export async function exportReport(
       },
       credentials: "include",
       body: JSON.stringify({
-        doc_hash: docHash,
+        ...(Array.isArray(docHash)
+          ? { doc_hashes: docHash }
+          : { doc_hash: docHash }),
         messages: messages.slice(-200),
       }),
     });
@@ -545,7 +555,8 @@ export async function exportReport(
 
   const blob = await response.blob();
   const contentDisposition = response.headers.get("Content-Disposition") || "";
-  let filename = `mitra-report-${docHash.slice(0, 8)}.docx`;
+  const firstHash = Array.isArray(docHash) ? docHash[0] : docHash;
+  let filename = `mitra-report-${firstHash.slice(0, 8)}.docx`;
   const match = contentDisposition.match(/filename="?([^";]+)"?/i);
   if (match && match[1]) {
     filename = match[1].trim();

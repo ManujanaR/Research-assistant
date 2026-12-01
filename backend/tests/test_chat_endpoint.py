@@ -536,6 +536,14 @@ def test_chat_schema_extra_fields_forbidden() -> None:
         ChatSource(snippet="sub", extra_arg="forbidden")
 
     assert ChatRequest(doc_hash="a" * 64, message="Hi").persona == "reader"
+    multi = ChatRequest(doc_hashes=["a" * 64, "b" * 64], message="Compare these papers")
+    assert multi.document_hashes == ["a" * 64, "b" * 64]
+    with pytest.raises(ValidationError):
+        ChatRequest(doc_hash="a" * 64, doc_hashes=["b" * 64], message="Hi")
+    with pytest.raises(ValidationError):
+        ChatRequest(doc_hashes=["a" * 64] * 2, message="Hi")
+    with pytest.raises(ValidationError):
+        ChatRequest(doc_hashes=[str(i) * 64 for i in range(6)], message="Hi")
     with pytest.raises(ValidationError):
         ChatRequest(doc_hash="a" * 64, message="Hi", persona="reviewer")
 
@@ -563,6 +571,43 @@ def test_author_mode_prompt_separates_explicit_limits_from_grounded_critique() -
 
     reader_messages = assemble_chat_messages("Question", [], persona="reader")
     assert "Author Mode" not in reader_messages[0]["content"]
+
+
+def test_multi_paper_prompt_and_sources_preserve_document_identity() -> None:
+    chunks = [
+        RetrievedChunk(
+            "Cancer trial evidence.", 3, 0.1, "a:0", "a" * 64, "Cancer Study"
+        ),
+        RetrievedChunk(
+            "Transformer benchmark evidence.",
+            3,
+            0.1,
+            "b:0",
+            "b" * 64,
+            "Transformer Study",
+        ),
+    ]
+    messages = assemble_chat_messages(
+        "Compare their methods",
+        [],
+        chunks=chunks,
+        metadata={
+            "documents": [
+                {"doc_hash": "a" * 64, "title": "Cancer Study"},
+                {"doc_hash": "b" * 64, "title": "Transformer Study"},
+            ]
+        },
+    )
+    sources = extract_sources(chunks, max_sources=5)
+
+    assert (
+        "Never attribute one document's evidence to another" in messages[0]["content"]
+    )
+    assert "[Cancer Study — Page 3]" in messages[-1]["content"]
+    assert "[Transformer Study — Page 3]" in messages[-1]["content"]
+    assert len(sources) == 2
+    assert sources[0].document_title == "Cancer Study"
+    assert sources[1].document_title == "Transformer Study"
 
 
 def test_extract_snippet_unit() -> None:

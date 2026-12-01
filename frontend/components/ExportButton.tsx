@@ -7,10 +7,11 @@ import { ApiError, ExportMessage, ExportSource, exportReport } from "@/lib/api";
 
 export interface ExportButtonProps {
   docHash?: string | null;
+  docHashes?: string[];
   messages?: ExportMessage[];
 }
 
-export function ExportButton({ docHash, messages = [] }: ExportButtonProps) {
+export function ExportButton({ docHash, docHashes, messages = [] }: ExportButtonProps) {
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [portalTarget, setPortalTarget] = useState<Element | null>(null);
@@ -45,11 +46,12 @@ export function ExportButton({ docHash, messages = [] }: ExportButtonProps) {
     }
   }, []);
 
-  const hasSummary = Boolean(docHash);
+  const exportHashes = docHashes?.length ? docHashes : docHash ? [docHash] : [];
+  const hasSummary = exportHashes.length > 0;
   const isDisabled = !hasSummary || isExporting;
 
   const handleExport = async () => {
-    if (!docHash || isExporting) return;
+    if (!exportHashes.length || isExporting) return;
     setIsExporting(true);
     setError(null);
 
@@ -102,7 +104,7 @@ export function ExportButton({ docHash, messages = [] }: ExportButtonProps) {
 
     try {
       const { blob, filename } = await exportReport(
-        docHash,
+        exportHashes.length === 1 ? exportHashes[0] : exportHashes,
         effectiveMessages.slice(-200)
       );
 

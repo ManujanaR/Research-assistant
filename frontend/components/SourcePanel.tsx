@@ -23,6 +23,12 @@ export interface SourcePanelProps {
   fileInputRef?: React.RefObject<HTMLInputElement | null>;
   onIndexingStart?: () => void;
   onUploadError?: () => void;
+  documents?: UploadResponse[];
+  selectedDocHashes?: string[];
+  onSelectDocument?: (docHash: string) => void;
+  onToggleDocument?: (docHash: string) => void;
+  onAddPaper?: () => void;
+  onRemoveDocument?: (docHash: string) => void;
 }
 
 export function SourcePanel({
@@ -36,6 +42,12 @@ export function SourcePanel({
   fileInputRef,
   onIndexingStart,
   onUploadError,
+  documents = [],
+  selectedDocHashes = [],
+  onSelectDocument,
+  onToggleDocument,
+  onAddPaper,
+  onRemoveDocument,
 }: SourcePanelProps) {
   const hasDocument = Boolean(filename);
 
@@ -62,10 +74,59 @@ export function SourcePanel({
             )}
           </div>
 
+          <div className="space-y-2" data-testid="workspace-paper-list">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-text-secondary">Workspace papers</span>
+              <span className="text-text-muted">{documents.length} / 5</span>
+            </div>
+            {documents.map((document) => (
+              <div
+                key={document.doc_hash}
+                className={`flex items-center gap-2 rounded-xl border p-2 ${
+                  document.doc_hash === docHash
+                    ? "border-blue-400 bg-blue-50 dark:bg-blue-950/30"
+                    : "border-border-subtle bg-surface-elevated"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  aria-label={`Include ${document.filename} in chat`}
+                  checked={selectedDocHashes.includes(document.doc_hash)}
+                  onChange={() => onToggleDocument?.(document.doc_hash)}
+                />
+                <button
+                  type="button"
+                  onClick={() => onSelectDocument?.(document.doc_hash)}
+                  className="min-w-0 flex-1 truncate text-left text-xs font-medium"
+                  title={document.filename}
+                >
+                  {document.filename}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRemoveDocument?.(document.doc_hash)}
+                  aria-label={`Remove ${document.filename} from workspace`}
+                  className="text-[11px] text-red-600 hover:underline"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={onAddPaper}
+              disabled={documents.length >= 5}
+              className="w-full rounded-xl border border-dashed border-border-subtle p-2 text-xs font-medium text-blue-600 disabled:text-text-muted disabled:cursor-not-allowed"
+            >
+              {documents.length >= 5 ? "5 paper limit reached" : "Add another paper"}
+            </button>
+          </div>
+
           {/* Compact row showing filename and 'Upload another paper' link */}
           <UploadZone
             filename={filename}
-            onReset={onReset}
+            disabled={documents.length >= 5}
+            onReset={onAddPaper ?? onReset}
             onUploaded={onUploaded || (() => {})}
             fileInputRef={fileInputRef}
             onIndexingStart={onIndexingStart}

@@ -168,7 +168,7 @@ export function HelpPanel({ isOpen, onClose, triggerRef }: HelpPanelProps) {
               </h3>
             </div>
             <p className="text-sm text-text-secondary leading-relaxed pl-8">
-              Upload a text-based PDF up to 20 MB. Once uploaded, the assistant automatically processes the document and generates a structured summary in seconds.
+              Upload one to five text-based PDFs, up to 20 MB each. Select the papers included in chat with the workspace checkboxes; summaries remain separate for each paper.
             </p>
           </section>
 
@@ -228,7 +228,7 @@ export function HelpPanel({ isOpen, onClose, triggerRef }: HelpPanelProps) {
               </h3>
             </div>
             <p className="text-sm text-text-secondary leading-relaxed pl-8">
-              Generate an editable Word .docx export with summary, transcript, and &ldquo;Your notes&rdquo; areas by clicking the Export button in the top navigation bar.
+              Generate an editable Word .docx export for the selected paper scope. Multi-paper exports keep summaries separate and label transcript sources by paper and page.
             </p>
           </section>
 

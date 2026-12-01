@@ -20,6 +20,7 @@ import { MarkdownRenderer } from "./MarkdownRenderer";
 export interface MessageWithSources extends ChatMessage {
   id: string;
   sources?: ChatSource[];
+  scopeDocumentHashes?: string[];
 }
 
 export type DocumentStatus = "none" | "indexing" | "ready";
@@ -74,6 +75,7 @@ export const PERSONA_CHIPS: Record<PersonaMode, SuggestionChip[]> = {
 
 export interface ChatPanelProps {
   docHash: string;
+  docHashes?: string[];
   documentStatus?: DocumentStatus;
   onUploadClick?: () => void;
   fileInputRef?: React.RefObject<HTMLInputElement | null>;
@@ -87,6 +89,7 @@ export interface ChatPanelProps {
 
 export function ChatPanel({
   docHash,
+  docHashes,
   documentStatus: documentStatusProp,
   onUploadClick,
   fileInputRef,
@@ -95,6 +98,7 @@ export function ChatPanel({
 }: ChatPanelProps) {
   const effectiveStatus: DocumentStatus =
     documentStatusProp ?? (docHash ? "ready" : "none");
+  const chatScope = docHashes?.length ? docHashes : docHash ? [docHash] : [];
 
   const [internalMessages, setInternalMessages] = useState<MessageWithSources[]>([]);
   const messages =
@@ -238,6 +242,7 @@ export function ChatPanel({
       id: `user-${Date.now()}`,
       role: "user",
       content: userMessageText,
+      scopeDocumentHashes: chatScope,
     };
 
     const assistantMsgId = `assistant-${Date.now()}`;
@@ -246,6 +251,7 @@ export function ChatPanel({
       role: "assistant",
       content: "",
       sources: [],
+      scopeDocumentHashes: chatScope,
     };
 
     // Calculate history to send: last 10 messages matching backend's 5-turn window
@@ -264,7 +270,9 @@ export function ChatPanel({
     try {
       await streamChat(
         {
-          doc_hash: docHash,
+          ...(chatScope.length > 1
+            ? { doc_hashes: chatScope }
+            : { doc_hash: docHash }),
           message: userMessageText,
           history: historyToSend,
           persona: personaMode,
@@ -322,6 +330,11 @@ export function ChatPanel({
           <Bot className="w-4 h-4 text-blue-600 dark:text-accent-blue" />
           Paper Q&A Chat
         </h2>
+        {chatScope.length > 1 && !isStreaming && (
+          <span className="text-xs text-text-muted">
+            Chatting with {chatScope.length} papers
+          </span>
+        )}
         {isStreaming && (
           <span className="flex items-center gap-1.5 text-xs text-blue-600 dark:text-accent-blue font-medium">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />

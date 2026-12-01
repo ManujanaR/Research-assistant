@@ -451,6 +451,37 @@ describe("frontend api client", () => {
       expect(parsedJson.persona).toBe("author");
       expect(doneCalled).toBe(true);
     });
+
+    it("sends one to five selected document hashes without a conflicting single hash", async () => {
+      let passedBody = "";
+      global.fetch = vi.fn().mockImplementation((_url, options) => {
+        passedBody = options.body;
+        return Promise.resolve(
+          mockResponse({
+            status: 200,
+            ok: true,
+            body: createMockStream(["event: done\ndata: {}\n\n"]),
+          })
+        );
+      });
+
+      await streamChat(
+        {
+          doc_hashes: ["a".repeat(64), "b".repeat(64)],
+          message: "Compare these papers",
+        },
+        {
+          onToken: () => {},
+          onSources: () => {},
+          onDone: () => {},
+          onError: () => {},
+        }
+      );
+
+      const body = JSON.parse(passedBody);
+      expect(body.doc_hashes).toEqual(["a".repeat(64), "b".repeat(64)]);
+      expect(body.doc_hash).toBeUndefined();
+    });
   });
 
   describe("SSE parser", () => {

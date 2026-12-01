@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 from typing import Annotated, Any
@@ -53,20 +54,24 @@ async def chat(
 ) -> StreamingResponse:
     """Stream grounded chat answers with SSE and source citations for an uploaded paper."""
     # Step 1: Pre-checks: Ownership check & collection check run first before any model call
-    if not is_owner(request.doc_hash, current_user.id, db=db):
+    doc_hashes = request.document_hashes
+    primary_hash = doc_hashes[0]
+    if any(not is_owner(doc_hash, current_user.id, db=db) for doc_hash in doc_hashes):
         raise HTTPException(
             status_code=404,
             detail="Document not found. Upload the PDF first.",
         )
 
-    if not collection_exists(request.doc_hash, client=chroma_client):
+    if any(
+        not collection_exists(doc_hash, client=chroma_client) for doc_hash in doc_hashes
+    ):
         raise HTTPException(
             status_code=404,
             detail="Document not found. Upload the PDF first.",
         )
 
     # Step 2: Resolve document metadata
-    meta = get_document_metadata(request.doc_hash, db=db)
+    meta = get_document_metadata(primary_hash, db=db)
     metadata_dict: dict[str, Any] = {
         "title": meta.title if meta else None,
         "authors": meta.authors if meta else None,
@@ -79,7 +84,7 @@ async def chat(
         from app.core.dependencies import get_summary_cache
 
         cache = get_summary_cache()
-        cached_summary = cache.get(request.doc_hash)
+        cached_summary = cache.get(primary_hash)
         if cached_summary and isinstance(cached_summary, dict):
             header_info = cached_summary.get("header")
             if isinstance(header_info, dict):
@@ -95,7 +100,7 @@ async def chat(
                     metadata_dict["authors"] = parts[1].split("\n")[0].strip()
 
         if not metadata_dict["title"]:
-            summary_header = get_title_authors_abstract(request.doc_hash)
+            summary_header = get_title_authors_abstract(primary_hash)
             if summary_header:
                 metadata_dict["title"] = summary_header
 
@@ -107,7 +112,7 @@ async def chat(
                 )
 
                 save_document_metadata(
-                    doc_hash=request.doc_hash,
+                    doc_hash=primary_hash,
                     metadata=HeaderMetadata(),
                     title=metadata_dict.get("title"),
                     authors=metadata_dict.get("authors"),
@@ -117,7 +122,33 @@ async def chat(
                 logger.debug("Silently ignored metadata sync failure: %s", exc)
 
     # Step 3: Single structured classifier and query rewriter call
-    scope = get_title_authors_abstract(request.doc_hash)
+    document_metadata: list[dict[str, Any]] = []
+    for doc_hash in doc_hashes:
+        document_meta = get_document_metadata(doc_hash, db=db)
+        document_metadata.append(
+            {
+                "doc_hash": doc_hash,
+                "title": document_meta.title
+                if document_meta
+                else get_title_authors_abstract(doc_hash),
+                "authors": document_meta.authors if document_meta else None,
+                "detected_publisher": document_meta.detected_publisher
+                if document_meta
+                else None,
+                "detected_venue": document_meta.detected_venue
+                if document_meta
+                else None,
+                "publication_year": document_meta.publication_year
+                if document_meta
+                else None,
+            }
+        )
+    if len(document_metadata) > 1:
+        metadata_dict = {"documents": document_metadata}
+
+    scope = "\n".join(
+        str(item.get("title") or "") for item in document_metadata
+    ) or get_title_authors_abstract(primary_hash)
     if not scope:
         t = metadata_dict.get("title") or ""
         a = metadata_dict.get("authors") or ""
@@ -133,24 +164,24 @@ async def chat(
     )
 
     # Step 4: Intent routing
-    if classification.intent == "document_overview":
-        page_count = get_document_page_count(request.doc_hash, client=chroma_client)
+    if classification.intent == "document_overview" and len(doc_hashes) == 1:
+        page_count = get_document_page_count(primary_hash, client=chroma_client)
         if page_count > 30:
-            overview_text = get_title_authors_abstract(request.doc_hash)
+            overview_text = get_title_authors_abstract(primary_hash)
             if not overview_text:
                 overview_text = (
-                    rebuild_text_from_chroma(request.doc_hash, client=chroma_client)
-                    or ""
+                    rebuild_text_from_chroma(primary_hash, client=chroma_client) or ""
                 )
         else:
             overview_text = rebuild_text_from_chroma(
-                request.doc_hash, client=chroma_client
-            ) or get_title_authors_abstract(request.doc_hash)
+                primary_hash, client=chroma_client
+            ) or get_title_authors_abstract(primary_hash)
 
         messages = assemble_overview_messages(
             message=request.message,
             history=request.history,
             context_text=overview_text,
+            persona=request.persona,
         )
         return StreamingResponse(
             stream_chat_response(
@@ -186,15 +217,62 @@ async def chat(
     search_query = classification.query.strip() or request.message
 
     try:
-        page_count = get_document_page_count(request.doc_hash, client=chroma_client)
-        short_author_document = request.persona == "author" and page_count <= 30
+        page_count = get_document_page_count(primary_hash, client=chroma_client)
+        short_author_document = (
+            request.persona == "author" and len(doc_hashes) == 1 and page_count <= 30
+        )
         if short_author_document:
-            chunks = await get_all_document_chunks(
-                request.doc_hash, client=chroma_client
+            chunks = await get_all_document_chunks(primary_hash, client=chroma_client)
+        elif len(doc_hashes) > 1:
+
+            async def retrieve_document(doc_hash: str) -> list[Any]:
+                if classification.is_comparative or request.persona == "author":
+                    targets = [search_query]
+                    if request.persona == "author":
+                        targets.extend(
+                            [
+                                "limitations",
+                                "threats to validity",
+                                "discussion",
+                                "conclusion",
+                                "future work",
+                            ]
+                        )
+                    return await retrieve_multi_section(
+                        doc_hash=doc_hash,
+                        targets=targets,
+                        embed_fn=embed_fn,
+                        client=chroma_client,
+                        top_k=2,
+                    )
+                return await retrieve(
+                    doc_hash=doc_hash,
+                    query=search_query,
+                    embed_fn=embed_fn,
+                    top_k=3,
+                    client=chroma_client,
+                )
+
+            per_document_chunks = await asyncio.gather(
+                *(retrieve_document(doc_hash) for doc_hash in doc_hashes)
             )
+            title_by_hash = {
+                str(item["doc_hash"]): str(item.get("title") or item["doc_hash"][:8])[
+                    :500
+                ]
+                for item in document_metadata
+            }
+            chunks = []
+            for doc_hash, retrieved_chunks in zip(
+                doc_hashes, per_document_chunks, strict=True
+            ):
+                for chunk in retrieved_chunks:
+                    chunk.doc_hash = doc_hash
+                    chunk.document_title = title_by_hash[doc_hash]
+                    chunks.append(chunk)
         elif request.persona == "author":
             chunks = await retrieve_multi_section(
-                doc_hash=request.doc_hash,
+                doc_hash=primary_hash,
                 targets=[
                     search_query,
                     "limitations",
@@ -234,7 +312,7 @@ async def chat(
                     if c
                 ]
             chunks = await retrieve_multi_section(
-                doc_hash=request.doc_hash,
+                doc_hash=primary_hash,
                 targets=targets,
                 embed_fn=embed_fn,
                 client=chroma_client,
@@ -242,7 +320,7 @@ async def chat(
             )
         else:
             chunks = await retrieve(
-                doc_hash=request.doc_hash,
+                doc_hash=primary_hash,
                 query=search_query,
                 embed_fn=embed_fn,
                 top_k=5,
@@ -291,13 +369,36 @@ async def chat(
         ) from exc
 
     settings = get_settings()
+    if len(doc_hashes) == 1:
+        title = str(document_metadata[0].get("title") or primary_hash[:8])[:500]
+        for chunk in chunks:
+            chunk.doc_hash = primary_hash
+            chunk.document_title = title
     relevant_chunks = [
         c for c in chunks if c.distance <= settings.citation_max_distance
     ]
     max_relevant = (
         6 if classification.is_comparative or request.persona == "author" else 3
     )
+    if len(doc_hashes) > 1:
+        max_relevant = min(
+            12,
+            len(doc_hashes)
+            * (
+                3 if classification.is_comparative or request.persona == "author" else 2
+            ),
+        )
     sorted_relevant = sorted(relevant_chunks, key=lambda c: c.distance)
+    if len(doc_hashes) > 1 and classification.is_comparative:
+        first_per_document: list[Any] = []
+        seen_documents: set[str] = set()
+        for chunk in sorted_relevant:
+            if chunk.doc_hash not in seen_documents:
+                seen_documents.add(chunk.doc_hash)
+                first_per_document.append(chunk)
+        sorted_relevant = first_per_document + [
+            chunk for chunk in sorted_relevant if chunk not in first_per_document
+        ]
     context_chunks = (
         sorted_relevant if short_author_document else sorted_relevant[:max_relevant]
     )
@@ -319,6 +420,7 @@ async def chat(
             sources=sources,
             client=llm_client,
             question=request.message,
+            max_sources=max_relevant,
         ),
         media_type="text/event-stream",
     )

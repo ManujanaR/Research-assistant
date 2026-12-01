@@ -993,3 +993,62 @@ def build_docx(
     bio = io.BytesIO()
     doc.save(bio)
     return bio.getvalue()
+
+
+def build_multi_docx(
+    papers: list[dict[str, Any]],
+    date: str,
+    messages: list[ExportMessage] | None = None,
+) -> bytes:
+    """Build a scope-safe workspace report for two to five papers."""
+    doc = Document()
+    doc.add_heading("Research Workspace Report", level=0)
+    doc.add_paragraph(f"Generated on {date} · {len(papers)} papers included")
+    doc.add_paragraph(
+        "Each paper is reported independently. Cross-paper statements appear only in the Q&A transcript."
+    )
+
+    for index, paper in enumerate(papers, start=1):
+        summary = paper["summary"]
+        title = paper["title"]
+        doc.add_heading(f"{index}. {title}", level=1)
+        doc.add_paragraph(
+            f"Authors: {_resolve_paper_authors(summary, paper.get('metadata'))}"
+        )
+        credibility = paper.get("credibility")
+        if credibility:
+            score = getattr(credibility, "score", None)
+            badge = getattr(credibility, "badge_label", None)
+            if score is not None or badge:
+                doc.add_paragraph(
+                    f"Credibility: {score if score is not None else 'Not scored'} / 100"
+                    + (f" · {badge}" if badge else "")
+                )
+        for heading, field_name in BREAKDOWN_BLOCKS:
+            doc.add_heading(heading, level=2)
+            doc.add_paragraph(_resolve_breakdown_content(summary, field_name))
+
+    doc.add_heading("Workspace Q&A Transcript", level=1)
+    for message in messages or []:
+        doc.add_heading("Question" if message.role == "user" else "Answer", level=2)
+        if message.scope_document_hashes:
+            titles = [
+                paper["title"]
+                for paper in papers
+                if paper["doc_hash"] in message.scope_document_hashes
+            ]
+            doc.add_paragraph("Scope: " + ", ".join(titles))
+        doc.add_paragraph(message.text)
+        for source in message.sources:
+            title = source.document_title or source.doc_hash or "Document"
+            page = (
+                f"page {source.page_number}"
+                if source.page_number
+                else "page unavailable"
+            )
+            snippet = f": {source.snippet}" if source.snippet else ""
+            doc.add_paragraph(f"Source — {title}, {page}{snippet}")
+
+    bio = io.BytesIO()
+    doc.save(bio)
+    return bio.getvalue()

@@ -19,7 +19,7 @@ from app.models.user import User
 from app.schemas.credibility import CredibilityResponse, CredibilitySignals
 from app.schemas.export import ExportMessage, ExportRequest, ExportSource
 from app.services.cache import SummaryCache
-from app.services.export_service import NOT_STATED, build_docx
+from app.services.export_service import NOT_STATED, build_docx, build_multi_docx
 from app.services.export_style import (
     BREAKDOWN_BLOCKS,
     COLOR_NAVY_PRIMARY,
@@ -124,6 +124,55 @@ def test_build_docx_unit_basic() -> None:
     assert FOOTER_DISCLAIMER_TEXT in footer_p.text
     assert "w:fldSimple" in footer_p._p.xml
     assert 'w:instr="PAGE"' in footer_p._p.xml
+
+
+def test_multi_paper_export_keeps_papers_and_source_identity_separate() -> None:
+    second_summary = {
+        **VALID_SUMMARY_DICT,
+        "header": {
+            "title": "Unrelated Climate Study",
+            "authors": "Climate Authors",
+            "abstract": "Climate abstract.",
+        },
+    }
+    messages = [
+        ExportMessage(
+            role="assistant",
+            text="These papers cover unrelated topics.",
+            scope_document_hashes=["a" * 64, "b" * 64],
+            sources=[
+                ExportSource(
+                    doc_hash="b" * 64,
+                    document_title="Unrelated Climate Study",
+                    page_number=2,
+                    snippet="Climate evidence.",
+                )
+            ],
+        )
+    ]
+    data = build_multi_docx(
+        [
+            {
+                "doc_hash": "a" * 64,
+                "title": "Attention Is All You Need",
+                "summary": VALID_SUMMARY_DICT,
+                "metadata": None,
+            },
+            {
+                "doc_hash": "b" * 64,
+                "title": "Unrelated Climate Study",
+                "summary": second_summary,
+                "metadata": None,
+            },
+        ],
+        "December 1, 2026",
+        messages,
+    )
+    full_text = " ".join(_get_all_document_texts(docx.Document(io.BytesIO(data))))
+    assert "Attention Is All You Need" in full_text
+    assert "Unrelated Climate Study" in full_text
+    assert "These papers cover unrelated topics." in full_text
+    assert "Unrelated Climate Study, page 2: Climate evidence." in full_text
 
 
 def test_export_endpoint_valid_docx(

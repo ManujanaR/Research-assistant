@@ -54,7 +54,9 @@ export function SourceCard({
         <div className="flex items-center gap-2">
           <BookOpen className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
           <span className="font-medium text-slate-700 dark:text-slate-300">
-            {citationLabel}
+            {source.document_title
+              ? `${source.document_title} · ${citationLabel}`
+              : citationLabel}
           </span>
         </div>
 

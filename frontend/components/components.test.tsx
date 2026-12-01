@@ -961,6 +961,32 @@ describe("Frontend UI Components", () => {
         expect(vi.mocked(streamChat).mock.calls[0][0].persona).toBe("author");
       });
 
+      it("sends the exact selected multi-paper scope", async () => {
+        vi.mocked(streamChat).mockImplementation(async (_params, handlers) => {
+          handlers.onDone();
+        });
+        const hashes = ["a".repeat(64), "b".repeat(64)];
+        render(
+          <ChatPanel
+            docHash={hashes[0]}
+            docHashes={hashes}
+            documentStatus="ready"
+          />
+        );
+
+        fireEvent.change(
+          screen.getByPlaceholderText("Ask any question about this paper..."),
+          { target: { value: "Which paper discusses transformers?" } }
+        );
+        fireEvent.click(screen.getByRole("button", { name: /send message/i }));
+
+        await waitFor(() => expect(streamChat).toHaveBeenCalledTimes(1));
+        expect(vi.mocked(streamChat).mock.calls[0][0]).toMatchObject({
+          doc_hashes: hashes,
+        });
+        expect(vi.mocked(streamChat).mock.calls[0][0].doc_hash).toBeUndefined();
+      });
+
       it("on mobile with messages > 0, centered chips are hidden, and suggestions button opens mobile panel", () => {
         render(
           <ChatPanel
@@ -1442,7 +1468,7 @@ describe("Frontend UI Components", () => {
       expect(tabs[2].getAttribute("aria-selected")).toBe("true");
     });
 
-    it("switching from Chat to Summary and back keeps every message and citation, and switching documents clears previous messages", async () => {
+    it("switching tabs and starting another upload keeps the current scoped conversation", async () => {
       mockMatchMedia(false);
 
       vi.mocked(streamChat).mockImplementation(async (_params, handlers) => {
@@ -1529,17 +1555,14 @@ describe("Frontend UI Components", () => {
         within(mobileChatContainer).getByText("Transformer models rely on self-attention.")
       ).toBeDefined();
 
-      // Switch to Source tab and click "Upload another paper" (Reset)
+      // Starting another upload keeps the existing paper and its scoped conversation.
       fireEvent.click(tabs[0]);
       const resetBtn = within(screen.getByTestId("mobile-workspace")).getByRole("button", {
         name: /upload another paper/i,
       });
       fireEvent.click(resetBtn);
 
-      // Confirm previous document's messages are cleared
-      await waitFor(() => {
-        expect(screen.queryByText("What is the architecture?")).toBeNull();
-      });
+      expect(screen.getAllByText("What is the architecture?").length).toBeGreaterThan(0);
     });
 
     it("an in-flight streamed answer keeps streaming while the chat panel is hidden", async () => {
