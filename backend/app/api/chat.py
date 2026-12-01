@@ -28,6 +28,7 @@ from app.services.qa import (
     assemble_overview_messages,
     collection_exists,
     extract_sources,
+    get_all_document_chunks,
     get_document_page_count,
     get_title_authors_abstract,
     rebuild_text_from_chroma,
@@ -169,6 +170,7 @@ async def chat(
             history=request.history,
             chunks=[],
             metadata=metadata_dict,
+            persona=request.persona,
         )
         return StreamingResponse(
             stream_chat_response(
@@ -184,7 +186,28 @@ async def chat(
     search_query = classification.query.strip() or request.message
 
     try:
-        if classification.is_comparative:
+        page_count = get_document_page_count(request.doc_hash, client=chroma_client)
+        short_author_document = request.persona == "author" and page_count <= 30
+        if short_author_document:
+            chunks = await get_all_document_chunks(
+                request.doc_hash, client=chroma_client
+            )
+        elif request.persona == "author":
+            chunks = await retrieve_multi_section(
+                doc_hash=request.doc_hash,
+                targets=[
+                    search_query,
+                    "limitations",
+                    "threats to validity",
+                    "discussion",
+                    "conclusion",
+                    "future work",
+                ],
+                embed_fn=embed_fn,
+                client=chroma_client,
+                top_k=3,
+            )
+        elif classification.is_comparative:
             targets = [
                 str(t).strip()
                 for t in (classification.comparison_targets or [])
@@ -271,17 +294,23 @@ async def chat(
     relevant_chunks = [
         c for c in chunks if c.distance <= settings.citation_max_distance
     ]
-    max_relevant = 6 if classification.is_comparative else 3
-    sorted_relevant = sorted(relevant_chunks, key=lambda c: c.distance)[:max_relevant]
+    max_relevant = (
+        6 if classification.is_comparative or request.persona == "author" else 3
+    )
+    sorted_relevant = sorted(relevant_chunks, key=lambda c: c.distance)
+    context_chunks = (
+        sorted_relevant if short_author_document else sorted_relevant[:max_relevant]
+    )
 
     sources = extract_sources(
-        sorted_relevant, question=request.message, max_sources=max_relevant
+        context_chunks, question=request.message, max_sources=max_relevant
     )
     messages = assemble_chat_messages(
         question=request.message,
         history=request.history,
-        chunks=sorted_relevant,
+        chunks=context_chunks,
         metadata=metadata_dict,
+        persona=request.persona,
     )
 
     return StreamingResponse(

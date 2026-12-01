@@ -433,6 +433,7 @@ describe("frontend api client", () => {
           doc_hash: "3".repeat(64),
           message: "Followup",
           history,
+          persona: "author",
         },
         {
           onToken: () => {},
@@ -447,6 +448,7 @@ describe("frontend api client", () => {
 
       const parsedJson = JSON.parse(passedBody);
       expect(parsedJson.history).toEqual(history);
+      expect(parsedJson.persona).toBe("author");
       expect(doneCalled).toBe(true);
     });
   });

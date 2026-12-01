@@ -79,6 +79,7 @@ export interface StreamChatParams {
   doc_hash: string;
   message: string;
   history?: ChatMessage[];
+  persona?: "reader" | "author";
 }
 
 export interface StreamChatHandlers {
@@ -403,6 +404,7 @@ export async function streamChat(
         doc_hash: params.doc_hash,
         message: params.message,
         history: params.history ?? [],
+        persona: params.persona ?? "reader",
       }),
       signal,
     });

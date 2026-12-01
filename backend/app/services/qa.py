@@ -66,6 +66,15 @@ Behavioral Guidelines:
    - The fallback sentence stays exactly as it is in English ("The uploaded paper does not contain information to answer this question.") for every language. Do not translate it.
 """
 
+AUTHOR_MODE_INSTRUCTIONS = """
+6. Author Mode — Document-Grounded Critique:
+   - Separate "Explicitly stated limitations" from "Grounded critique".
+   - Explicit limitations must be described only when the document states them.
+   - Grounded critique may cautiously identify omissions visible in the supplied document, such as requirements without evaluation criteria, edge cases, or failure-handling details. Label every such deduction as analysis, never as an author-stated fact, and do not add external facts.
+   - For abstract-versus-findings questions, if no abstract is present, say directly that the comparison is impossible and briefly summarize what content is present. Never invent an abstract or findings.
+   - Use the exact fallback only when the excerpts support neither an explicit answer nor a cautious document-grounded critique.
+"""
+
 SYSTEM_PROMPT = CHAT_SYSTEM_PROMPT_TEMPLATE
 
 
@@ -143,6 +152,39 @@ def rebuild_text_from_chroma(
 
     pairs = sorted(zip(ids, docs, strict=False), key=lambda p: _get_sort_index(p[0]))
     return "\n\n".join(doc for _, doc in pairs if doc is not None)
+
+
+async def get_all_document_chunks(
+    doc_hash: str, client: ClientAPI | None = None, max_chars: int = 120_000
+) -> list[RetrievedChunk]:
+    """Return indexed chunks in document order, capped to the existing context limit."""
+    _validate_hash(doc_hash)
+    chroma_client = client or chromadb.PersistentClient(path=get_settings().chroma_dir)
+    collection = await asyncio.to_thread(
+        chroma_client.get_collection, name=get_chroma_collection_name(doc_hash)
+    )
+    stored = await asyncio.to_thread(collection.get, include=["documents", "metadatas"])
+    rows = zip(
+        stored.get("ids", []),
+        stored.get("documents", []),
+        stored.get("metadatas", []),
+        strict=False,
+    )
+
+    def sort_index(row: tuple[Any, Any, Any]) -> int:
+        suffix = str(row[0]).rsplit(":", 1)[-1]
+        return int(suffix) if suffix.isdigit() else 0
+
+    chunks: list[RetrievedChunk] = []
+    used = 0
+    for doc_id, text, metadata in sorted(rows, key=sort_index):
+        content = str(text or "")
+        if not content or used + len(content) > max_chars:
+            break
+        page = int(metadata.get("page", 1)) if isinstance(metadata, dict) else 1
+        chunks.append(RetrievedChunk(content, page, 0.0, str(doc_id)))
+        used += len(content)
+    return chunks
 
 
 STOP_WORDS = {
@@ -509,9 +551,15 @@ def format_retrieved_chunks(chunks: list[RetrievedChunk] | None = None) -> str:
 def format_chat_system_prompt(
     metadata: dict[str, Any] | None = None,
     chunks: list[RetrievedChunk] | None = None,
+    persona: str = "reader",
 ) -> str:
     """Format chat system prompt with unified metadata and retrieved chunks."""
-    return CHAT_SYSTEM_PROMPT_TEMPLATE.strip()
+    prompt = CHAT_SYSTEM_PROMPT_TEMPLATE.strip()
+    return (
+        f"{prompt}\n{AUTHOR_MODE_INSTRUCTIONS.strip()}"
+        if persona == "author"
+        else prompt
+    )
 
 
 def assemble_chat_messages(
@@ -519,10 +567,13 @@ def assemble_chat_messages(
     history: list[ChatMessage],
     chunks: list[RetrievedChunk] | None = None,
     metadata: dict[str, Any] | None = None,
+    persona: str = "reader",
 ) -> list[dict[str, str]]:
     """Assemble chat messages with unified system instructions, metadata, trimmed history, and user question."""
     chunks_list = chunks if chunks is not None else []
-    system_prompt = format_chat_system_prompt(metadata=metadata, chunks=chunks_list)
+    system_prompt = format_chat_system_prompt(
+        metadata=metadata, chunks=chunks_list, persona=persona
+    )
     messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
 
     # Keep strictly the last 3 turns of history (up to last 6 messages)

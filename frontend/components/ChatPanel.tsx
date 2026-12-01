@@ -53,19 +53,19 @@ export const PERSONA_CHIPS: Record<PersonaMode, SuggestionChip[]> = {
   author: [
     {
       id: "author-flaws-limitations",
-      label: "Flaws & Limitations",
+      label: "Explicit Limitations & Grounded Critique",
       fullText:
-        "What explicit limitations, weak points, and threats to validity are acknowledged across the paper?",
+        "Separate explicitly stated limitations from cautious, document-grounded critique.",
     },
     {
       id: "author-gaps-improvements",
-      label: "Gaps & Improvements",
+      label: "Requirements Gaps & Improvements",
       fullText:
-        "What specific gaps, unaddressed edge cases, and future improvements are identified in this work?",
+        "What requirements gaps, unaddressed edge cases, and grounded improvements are visible in this document?",
     },
     {
       id: "author-abstract-vs-findings",
-      label: "Abstract vs Findings",
+      label: "Abstract vs Findings, if an abstract is present",
       fullText:
         "Does the abstract accurately summarize all the main results and findings reported in the paper?",
     },
@@ -267,6 +267,7 @@ export function ChatPanel({
           doc_hash: docHash,
           message: userMessageText,
           history: historyToSend,
+          persona: personaMode,
         },
         {
           onToken: (token) => {

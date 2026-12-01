@@ -944,6 +944,23 @@ describe("Frontend UI Components", () => {
         expect(streamChat).not.toHaveBeenCalled();
       });
 
+      it("sends the selected persona with the chat request", async () => {
+        vi.mocked(streamChat).mockImplementation(async (_params, handlers) => {
+          handlers.onDone();
+        });
+        render(<ChatPanel docHash={docHash} documentStatus="ready" />);
+
+        fireEvent.click(screen.getByRole("tab", { name: "Author" }));
+        fireEvent.change(
+          screen.getByPlaceholderText("Ask any question about this paper..."),
+          { target: { value: "Critique the requirements." } }
+        );
+        fireEvent.click(screen.getByRole("button", { name: /send message/i }));
+
+        await waitFor(() => expect(streamChat).toHaveBeenCalledTimes(1));
+        expect(vi.mocked(streamChat).mock.calls[0][0].persona).toBe("author");
+      });
+
       it("on mobile with messages > 0, centered chips are hidden, and suggestions button opens mobile panel", () => {
         render(
           <ChatPanel

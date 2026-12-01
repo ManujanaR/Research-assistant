@@ -40,6 +40,10 @@ class ChatRequest(BaseModel):
         default_factory=list,
         description="Prior conversation history turns.",
     )
+    persona: Literal["reader", "author"] = Field(
+        default="reader",
+        description="Answering mode: strict reading or document-grounded author critique.",
+    )
 
     @field_validator("doc_hash")
     @classmethod
