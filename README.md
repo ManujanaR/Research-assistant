@@ -1,6 +1,6 @@
 # Research Assistant
 
-A full-stack, production-ready research assistant application designed for researchers, scientists, and engineers. Upload academic papers in PDF format, receive an instant, structured 5-section summary, evaluate academic credibility metrics, inspect documents via an integrated PDF viewer, export executive reports to Microsoft Word (`.docx`), and converse through an interactive natural-language chat interface grounded in the paper's contents with page-level citations and multi-section dual-pass retrieval.
+A full-stack research assistant application designed for researchers, scientists, and engineers. Upload academic papers in PDF format, receive an instant, structured 5-section summary, evaluate academic credibility metrics, inspect documents via an integrated PDF viewer, export executive reports to Microsoft Word (`.docx`), and converse through an interactive natural-language chat interface grounded in the paper's contents with page-level citations and multi-section dual-pass retrieval.
 
 [![Specification](https://img.shields.io/badge/Docs-Specification-blue)](docs/spec.md)
 [![Architecture Design](https://img.shields.io/badge/Docs-Architecture%20Design-green)](docs/design.md)
@@ -84,7 +84,7 @@ The application computes an objective 100-point credibility score (plus up to 5 
 ## Tech Stack
 
 - **Backend**:
-  - Python 3.11+ (asyncio, FastAPI)
+  - Python 3.12 (asyncio, FastAPI)
   - PyMuPDF (`fitz`) for PDF text parsing & OCRmyPDF (`ocrmypdf` + Tesseract) for scanned documents
   - ChromaDB for persistent vector storage and cosine similarity search
   - OpenAI Python SDK (`gpt-4o`, `gpt-4o-mini`, `text-embedding-3-small`)
@@ -105,7 +105,7 @@ The application computes an objective 100-point credibility score (plus up to 5 
 
 ### 1. Prerequisites
 
-- **Python**: 3.11 or later
+- **Python**: 3.12
 - **Node.js**: 20.9 or later
   # Testing OCR & Scanned PDFs
 
@@ -180,7 +180,7 @@ Run from `backend/`:
 ```bash
 cd backend
 
-# Run full test suite (227+ passed tests across 28 unit, integration, and smoke test suites)
+# Run the full unit, integration, and smoke test suite
 pytest -v
 
 # Run linting
@@ -214,7 +214,6 @@ npm run build
 
 ## Known Considerations
 
-- **Single-Server SQLite**: User records and document ownership are stored in local SQLite (`data/app.db`), optimized for single-instance deployments.
+- **Single-Process SQLite**: User records, document ownership, and login limiting are optimized for one backend process. Use shared database and rate-limit storage before adding workers or instances.
 
-- **In-Memory Rate Limiting**: The authentication failure rate limiter maintains state in memory and resets upon server restart.
 - **Scanned PDFs & OCR**: Scanned PDFs are processed with OCRmyPDF. Accuracy depends on scan quality and image resolution. OCR processing is naturally slower than native vector text extraction.

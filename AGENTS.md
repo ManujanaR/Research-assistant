@@ -16,7 +16,7 @@ Extras are welcome but must not compromise the core. Do not start extras until t
 ## Tech stack
 
 - Frontend: Next.js (React) with TypeScript and Tailwind CSS.
-- Backend: FastAPI (Python 3.11+), fully async for file handling and LLM streaming.
+- Backend: FastAPI (Python 3.12), fully async for file handling and LLM streaming.
 - PDF parsing: PyMuPDF (`fitz`). Do not switch to Marker unless extraction quality is demonstrably poor on test papers.
 - LLM provider: OpenAI (GPT-4o) or Anthropic (Claude Sonnet). Read the key from environment variables only.
 - Structured output: Pydantic models for the summary schema.
