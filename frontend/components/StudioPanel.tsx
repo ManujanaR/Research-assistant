@@ -2,16 +2,26 @@
 
 import React from "react";
 import { Sparkles } from "lucide-react";
-import { SummaryResponse } from "@/lib/api";
+import { SummaryResponse, UploadResponse } from "@/lib/api";
 import { SummaryView } from "./SummaryView";
 
 export interface StudioPanelProps {
   summary: SummaryResponse | null;
   isLoading: boolean;
   error: string | null;
+  documents?: UploadResponse[];
+  activeDocHash?: string;
+  onSelectDocument?: (docHash: string) => void;
 }
 
-export function StudioPanel({ summary, isLoading, error }: StudioPanelProps) {
+export function StudioPanel({
+  summary,
+  isLoading,
+  error,
+  documents = [],
+  activeDocHash = "",
+  onSelectDocument,
+}: StudioPanelProps) {
   return (
     <div
       data-testid="studio-panel"
@@ -30,6 +40,24 @@ export function StudioPanel({ summary, isLoading, error }: StudioPanelProps) {
           </span>
         )}
       </div>
+
+      {documents.length > 1 && (
+        <label className="flex flex-col gap-1 text-xs font-medium text-text-secondary">
+          Paper summary
+          <select
+            aria-label="Choose paper summary"
+            value={activeDocHash}
+            onChange={(event) => onSelectDocument?.(event.target.value)}
+            className="w-full rounded-xl border border-border-subtle bg-surface-elevated px-3 py-2 text-sm text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          >
+            {documents.map((document) => (
+              <option key={document.doc_hash} value={document.doc_hash}>
+                {document.filename}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       <div className="flex-1 overflow-y-auto min-h-0">
         <SummaryView summary={summary} isLoading={isLoading} error={error} />

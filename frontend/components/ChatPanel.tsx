@@ -272,7 +272,7 @@ export function ChatPanel({
         {
           ...(chatScope.length > 1
             ? { doc_hashes: chatScope }
-            : { doc_hash: docHash }),
+            : { doc_hash: chatScope[0] }),
           message: userMessageText,
           history: historyToSend,
           persona: personaMode,

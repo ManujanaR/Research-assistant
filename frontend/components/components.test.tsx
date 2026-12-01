@@ -529,6 +529,29 @@ describe("Frontend UI Components", () => {
       expect(screen.getByText("No summary available")).toBeDefined();
     });
 
+    it("StudioPanel selects each paper summary from an accessible dropdown", () => {
+      const onSelectDocument = vi.fn();
+      const documents = [
+        { doc_hash: "a".repeat(64), filename: "paper-a.pdf", size_bytes: 1, page_count: 2, chunk_count: 3 },
+        { doc_hash: "b".repeat(64), filename: "paper-b.pdf", size_bytes: 1, page_count: 4, chunk_count: 5 },
+      ];
+      render(
+        <StudioPanel
+          summary={null}
+          isLoading={false}
+          error={null}
+          documents={documents}
+          activeDocHash={documents[0].doc_hash}
+          onSelectDocument={onSelectDocument}
+        />
+      );
+
+      fireEvent.change(screen.getByRole("combobox", { name: "Choose paper summary" }), {
+        target: { value: documents[1].doc_hash },
+      });
+      expect(onSelectDocument).toHaveBeenCalledWith(documents[1].doc_hash);
+    });
+
     it("renders ConvertLink with text 'Convert other files' when no paper is loaded", () => {
       render(<SourcePanel filename={null} onReset={vi.fn()} />);
       const link = screen.getByRole("link", { name: /convert other files/i });
@@ -985,6 +1008,29 @@ describe("Frontend UI Components", () => {
           doc_hashes: hashes,
         });
         expect(vi.mocked(streamChat).mock.calls[0][0].doc_hash).toBeUndefined();
+      });
+
+      it("uses the retained single-paper scope instead of the newly active paper", async () => {
+        vi.mocked(streamChat).mockImplementation(async (_params, handlers) => {
+          handlers.onDone();
+        });
+        const retainedHash = "a".repeat(64);
+        render(
+          <ChatPanel
+            docHash={"b".repeat(64)}
+            docHashes={[retainedHash]}
+            documentStatus="ready"
+          />
+        );
+
+        fireEvent.change(
+          screen.getByPlaceholderText("Ask any question about this paper..."),
+          { target: { value: "Keep this conversation." } }
+        );
+        fireEvent.click(screen.getByRole("button", { name: /send message/i }));
+
+        await waitFor(() => expect(streamChat).toHaveBeenCalledTimes(1));
+        expect(vi.mocked(streamChat).mock.calls[0][0].doc_hash).toBe(retainedHash);
       });
 
       it("on mobile with messages > 0, centered chips are hidden, and suggestions button opens mobile panel", () => {

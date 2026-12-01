@@ -228,7 +228,9 @@ export default function Home() {
     if (currentBlobUrlRef.current) {
       blobUrlsByDocRef.current[result.doc_hash] = currentBlobUrlRef.current;
     }
-    setSelectedDocHashes([result.doc_hash]);
+    setSelectedDocHashes((prev) =>
+      prev.length ? prev : [result.doc_hash]
+    );
     setSummary(null);
     setUploadResult(result);
     setIsSummaryLoading(true);
@@ -240,18 +242,18 @@ export default function Home() {
         result.doc_hash,
         summaryController.signal
       );
-      if (activeUploadHashRef.current === result.doc_hash) {
-        setSummary(summaryData);
-        setSummariesByDoc((prev) => ({ ...prev, [result.doc_hash]: summaryData }));
-      }
+      setSummariesByDoc((prev) => ({ ...prev, [result.doc_hash]: summaryData }));
+      if (activeUploadHashRef.current === result.doc_hash) setSummary(summaryData);
     } catch (err) {
       if (summaryController.signal.aborted) return;
-      if (err instanceof ApiError) {
-        setSummaryError(err.detail);
-      } else if (err instanceof Error) {
-        setSummaryError(err.message);
-      } else {
-        setSummaryError("An unexpected error occurred while loading summary.");
+      if (activeUploadHashRef.current === result.doc_hash) {
+        if (err instanceof ApiError) {
+          setSummaryError(err.detail);
+        } else if (err instanceof Error) {
+          setSummaryError(err.message);
+        } else {
+          setSummaryError("An unexpected error occurred while loading summary.");
+        }
       }
     } finally {
       if (activeUploadHashRef.current === result.doc_hash) {
@@ -285,6 +287,7 @@ export default function Home() {
   const handleSelectDocument = (docHash: string) => {
     const document = documents.find((item) => item.doc_hash === docHash);
     if (!document) return;
+    activeUploadHashRef.current = docHash;
     setUploadResult(document);
     const blobUrl = blobUrlsByDocRef.current[docHash] ?? null;
     currentBlobUrlRef.current = blobUrl;
@@ -500,6 +503,9 @@ export default function Home() {
             summary={summary}
             isLoading={isSummaryLoading}
             error={summaryError}
+            documents={documents}
+            activeDocHash={activeDocHash}
+            onSelectDocument={handleSelectDocument}
           />
         </aside>
       </div>
@@ -556,6 +562,9 @@ export default function Home() {
               summary={summary}
               isLoading={isSummaryLoading}
               error={summaryError}
+              documents={documents}
+              activeDocHash={activeDocHash}
+              onSelectDocument={handleSelectDocument}
             />
           </div>
         </div>
