@@ -6,8 +6,11 @@ from collections.abc import Generator
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import chromadb
 import docx
 import pytest
+from fastapi.testclient import TestClient
+
 from app.api.export import _verify_export_sources, export_report
 from app.core.config import get_settings
 from app.core.dependencies import get_paper_text_store, get_summary_cache
@@ -40,8 +43,6 @@ from app.services.export_style import (
     TITLE_ACTION_ITEMS,
 )
 from app.services.summary_service import InMemoryPaperTextStore
-from fastapi.testclient import TestClient
-
 from tests.conftest import AuthenticatedTestClient
 from tests.test_summarizer import VALID_SUMMARY_DICT
 
@@ -274,6 +275,16 @@ def test_qa_transcript_sources_and_empty_notes_per_turn(
     cache, _ = clean_export_env
     auth_client.record_ownership(VALID_HASH)
     cache.set(VALID_HASH, VALID_SUMMARY_DICT)
+    settings = get_settings()
+    collection = chromadb.PersistentClient(
+        path=settings.chroma_dir
+    ).get_or_create_collection(name=f"doc_{VALID_HASH[:32]}")
+    collection.upsert(
+        ids=["page-5", "page-8"],
+        embeddings=[[1.0, 0.0], [0.0, 1.0]],
+        documents=["Table 2: BLEU score 28.4", "Comparison on WMT 2014"],
+        metadatas=[{"page": 5}, {"page": 8}],
+    )
 
     payload = {
         "doc_hash": VALID_HASH,

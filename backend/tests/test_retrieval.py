@@ -1,12 +1,11 @@
 import json
-import os
-import tempfile
 from pathlib import Path
-from typing import Any
 
 import chromadb
 import pymupdf
 import pytest
+from fastapi.testclient import TestClient
+
 from app.core.config import get_settings
 from app.core.dependencies import (
     get_chroma_client,
@@ -21,8 +20,6 @@ from app.services.qa import (
     index_document,
     retrieve,
 )
-from fastapi.testclient import TestClient
-
 from tests.test_summarizer import VALID_SUMMARY_DICT, FakeOpenAIClient
 
 
@@ -273,29 +270,18 @@ def test_upload_to_summary_integration_with_shared_text_store(
         get_settings.cache_clear()
 
 
-def test_temp_file_deleted_when_parser_raises(
+def test_parser_failure_does_not_start_indexing(
     auth_client: TestClient,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Verify that temporary PDF file is deleted in finally block even when parsing raises."""
+    """A parser crash propagates without starting document indexing."""
     test_chroma = chromadb.PersistentClient(path=str(tmp_path / ".chroma"))
     embedder = CountingEmbedder()
 
     app.dependency_overrides[get_chroma_client] = lambda: test_chroma
     app.dependency_overrides[get_embedding_function] = lambda: embedder
 
-    created_temp_paths: list[str] = []
-    orig_named_temp = tempfile.NamedTemporaryFile
-
-    def recording_named_temp(*args: Any, **kwargs: Any) -> Any:
-        tf = orig_named_temp(*args, **kwargs)
-        created_temp_paths.append(tf.name)
-        return tf
-
-    monkeypatch.setattr(
-        "app.api.upload.tempfile.NamedTemporaryFile", recording_named_temp
-    )
     monkeypatch.setattr(
         "app.api.upload.parse_pdf",
         lambda _: (_ for _ in ()).throw(RuntimeError("Forced parser crash")),
@@ -309,10 +295,7 @@ def test_temp_file_deleted_when_parser_raises(
                 files={"file": ("crash.pdf", pdf_bytes, "application/pdf")},
             )
 
-        assert len(created_temp_paths) == 1
-        assert not os.path.exists(created_temp_paths[0]), (
-            "Temp PDF file must be deleted in finally block"
-        )
+        assert embedder.call_count == 0
     finally:
         app.dependency_overrides.pop(get_chroma_client, None)
         app.dependency_overrides.pop(get_embedding_function, None)

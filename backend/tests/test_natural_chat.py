@@ -8,6 +8,7 @@ from typing import Any
 
 import chromadb
 import pytest
+
 from app.core.config import get_settings
 from app.core.dependencies import (
     get_chat_llm_client,
@@ -22,7 +23,6 @@ from app.services.qa import (
     retrieve,
 )
 from app.services.query_rewriter import REWRITE_INSTRUCTION, rewrite_query
-
 from tests.conftest import AuthenticatedTestClient
 
 
@@ -687,7 +687,7 @@ def test_document_overview_over_30_pages_consumes_only_title_authors_abstract(
         assert len(fake_client.stream_calls) == 1
         stream_prompt = fake_client.stream_calls[0]["messages"][-1]["content"]
         assert "Quantum Error Correction Advances" in stream_prompt
-        assert "Alice & Bob" in stream_prompt
+        assert "Alice &amp; Bob" in stream_prompt
         assert "Page content for page 35" not in stream_prompt
     finally:
         app.dependency_overrides.clear()
@@ -1247,6 +1247,10 @@ def test_contextual_query_rewriting_broad_and_offtopic_e2e(
         assert "<PAPER_SCOPE>" in user_msg
         assert "Impact of COVID-19 on Student Outcomes" in user_msg
 
+        # 3. Off-topic query safety: skip retrieval entirely.
+        if "cake" in user_msg.lower():
+            return json.dumps({"intent": "outside_paper", "query": ""})
+
         # 1. Broad query contextualisation
         if "covid-19" in user_msg.lower():
             return json.dumps(
@@ -1256,21 +1260,11 @@ def test_contextual_query_rewriting_broad_and_offtopic_e2e(
                 }
             )
 
-        # 3. Off-topic query safety: keep query close to user's words, no paper terms added
-        if "cake" in user_msg.lower():
-            return json.dumps(
-                {
-                    "intent": "document_question",
-                    "query": "how to bake a cake",
-                }
-            )
-
         return json.dumps({"intent": "document_question", "query": user_msg})
 
     def stream_handler(kwargs: dict[str, Any]) -> list[str]:
         messages = kwargs.get("messages", [])
-        sys_text = messages[0]["content"] if messages else ""
-        if chunk_text in sys_text:
+        if chunk_text in messages[-1]["content"]:
             return ["Student outcomes were significantly reduced during COVID-19."]
         return [FALLBACK_GROUNDING_MESSAGE]
 
@@ -1332,13 +1326,8 @@ def test_contextual_query_rewriting_broad_and_offtopic_e2e(
         )
         assert res_offtopic.status_code == 200
 
-        # Rewriter query must have NO paper-specific terms added
-        cake_queries = [q for q in embedder.queries_received if "cake" in q.lower()]
-        assert len(cake_queries) > 0
-        for q in cake_queries:
-            assert "covid" not in q.lower()
-            assert "student" not in q.lower()
-            assert "outcome" not in q.lower()
+        # Outside-paper questions must skip retrieval entirely.
+        assert embedder.queries_received == []
 
         # Off-topic answer must be strictly the fallback sentence
         events_offtopic = parse_sse_events(res_offtopic.text)

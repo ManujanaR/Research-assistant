@@ -4,6 +4,7 @@ import json
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+
 from app.schemas.chat import ChatMessage
 from app.services.qa import (
     FALLBACK_GROUNDING_MESSAGE,
@@ -44,7 +45,7 @@ def test_metadata_context_formatting() -> None:
     messages = assemble_chat_messages("Who published it?", [], metadata=meta)
     prompt = format_chat_system_prompt(meta)
     context = messages[-1]["content"]
-    assert "<DOCUMENT_METADATA>" not in prompt
+    assert "Attention Is All You Need" not in prompt
     assert "<DOCUMENT_METADATA>" in context
     assert "Publisher: NeurIPS" in context
     assert "Venue: Conference on Neural Information Processing Systems" in context
