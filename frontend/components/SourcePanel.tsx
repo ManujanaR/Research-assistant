@@ -79,6 +79,9 @@ export function SourcePanel({
               <span className="font-semibold text-text-secondary">Workspace papers</span>
               <span className="text-text-muted">{documents.length} / 5</span>
             </div>
+            <p className="text-[11px] leading-relaxed text-text-muted">
+              Check papers to include in chat and export. Click a paper name to view it.
+            </p>
             {documents.map((document) => (
               <div
                 key={document.doc_hash}

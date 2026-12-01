@@ -157,63 +157,63 @@ export function HelpPanel({ isOpen, onClose, triggerRef }: HelpPanelProps) {
 
         {/* Content Body: Seven Ordered Sections */}
         <div className="flex-1 overflow-y-auto px-5 py-6 space-y-6">
-          {/* Section 1: Getting started */}
+          {/* Section 1: Add papers */}
           <section className="space-y-2">
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-md bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-accent-blue flex items-center justify-center flex-shrink-0">
                 <FileText className="w-3.5 h-3.5" />
               </div>
               <h3 className="text-sm font-semibold text-text-primary">
-                Getting started
+                Add papers
               </h3>
             </div>
             <p className="text-sm text-text-secondary leading-relaxed pl-8">
-              Upload one to five text-based PDFs, up to 20 MB each. Select the papers included in chat with the workspace checkboxes; summaries remain separate for each paper.
+              Upload 1–5 text-based PDFs, up to 20 MB each. Scanned PDFs must have searchable text or be processed with OCR first.
             </p>
           </section>
 
-          {/* Section 2: Reading the summary */}
+          {/* Section 2: Control the workspace */}
           <section className="space-y-2">
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-md bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
                 <BookOpen className="w-3.5 h-3.5" />
               </div>
               <h3 className="text-sm font-semibold text-text-primary">
-                Reading the summary
+                Control the workspace
               </h3>
             </div>
             <p className="text-sm text-text-secondary leading-relaxed pl-8">
-              The summary is organized into 5 sections: Title & Authors & Abstract, Problem Statement, Methodology, Key Results, and Conclusion. Click the copy button in any section to quickly copy its text. If a section is not discussed in the paper, the summary explicitly notes &ldquo;Not stated in the paper.&rdquo;
+              Check papers to include them in chat and export. Click a paper name to view its PDF and summary. Unrelated papers can stay in the workspace without being selected for the same question.
             </p>
           </section>
 
-          {/* Section 3: Asking questions */}
+          {/* Section 3: Read and verify */}
           <section className="space-y-2">
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-md bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 flex items-center justify-center flex-shrink-0">
                 <MessageSquare className="w-3.5 h-3.5" />
               </div>
               <h3 className="text-sm font-semibold text-text-primary">
-                Asking questions
+                Read and verify
               </h3>
             </div>
             <p className="text-sm text-text-secondary leading-relaxed pl-8">
-              Ask plain language questions in the chat panel. Answers are strictly document-grounded in the uploaded paper. If the paper does not contain the answer, the assistant will inform you directly.
+              Choose each paper from the summary dropdown, open the original PDF, and review its credibility signals. Verify answers using the cited paper name, page, and excerpt.
             </p>
           </section>
 
-          {/* Section 4: Citations */}
+          {/* Section 4: Ask questions */}
           <section className="space-y-2">
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-md bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
                 <Quote className="w-3.5 h-3.5" />
               </div>
               <h3 className="text-sm font-semibold text-text-primary">
-                Citations
+                Ask questions
               </h3>
             </div>
             <p className="text-sm text-text-secondary leading-relaxed pl-8">
-              Every answer features a sources line with page number and paper excerpt referencing the exact context used to answer your query.
+              Reader mode explains, summarizes, and compares. Author mode critiques methodology, separates stated limitations from grounded analysis, and suggests improvements. With multiple papers checked, ask comparison or synthesis questions.
             </p>
           </section>
 
@@ -228,7 +228,7 @@ export function HelpPanel({ isOpen, onClose, triggerRef }: HelpPanelProps) {
               </h3>
             </div>
             <p className="text-sm text-text-secondary leading-relaxed pl-8">
-              Generate an editable Word .docx export for the selected paper scope. Multi-paper exports keep summaries separate and label transcript sources by paper and page.
+              Generate an editable Word .docx report from the checked papers and relevant conversation. Multi-paper reports keep summaries separate and label transcript sources by paper and page.
             </p>
           </section>
 
@@ -239,11 +239,11 @@ export function HelpPanel({ isOpen, onClose, triggerRef }: HelpPanelProps) {
                 <User className="w-3.5 h-3.5" />
               </div>
               <h3 className="text-sm font-semibold text-text-primary">
-                Account
+                Session and privacy
               </h3>
             </div>
             <p className="text-sm text-text-secondary leading-relaxed pl-8">
-              Your research sessions are private and scoped to your profile. You can sign in, password change, sign out from avatar menu in the top bar anytime.
+              Documents are scoped to your signed-in account, but the current workspace and chat are browser-session state and may be lost when you refresh or close the page. Use Export before leaving if you need a copy.
             </p>
           </section>
 
@@ -258,11 +258,10 @@ export function HelpPanel({ isOpen, onClose, triggerRef }: HelpPanelProps) {
               </h3>
             </div>
             <ul className="text-sm text-text-secondary space-y-1.5 list-disc pl-12 leading-relaxed">
-              <li>Upload one paper at a time</li>
-              <li>20 MB maximum per file</li>
+              <li>Up to 5 papers per workspace and 20 MB per file</li>
               <li>2000 characters per message</li>
-              <li>No web search capability</li>
-              <li>Scanned PDFs require OCR</li>
+              <li>Answers use selected papers, not general web search</li>
+              <li>Missing evidence is reported instead of invented</li>
             </ul>
           </section>
         </div>

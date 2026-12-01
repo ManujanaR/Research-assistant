@@ -73,6 +73,43 @@ export const PERSONA_CHIPS: Record<PersonaMode, SuggestionChip[]> = {
   ],
 };
 
+const MULTI_PAPER_CHIPS: Record<PersonaMode, SuggestionChip[]> = {
+  reader: [
+    {
+      id: "reader-compare-methods",
+      label: "Compare Methods",
+      fullText: "Compare the methodologies used in the selected papers.",
+    },
+    {
+      id: "reader-agreement",
+      label: "Agreement & Conflict",
+      fullText: "Where do the selected papers' findings agree or disagree?",
+    },
+    {
+      id: "reader-separate-summaries",
+      label: "Separate Summaries",
+      fullText: "Summarize each selected paper separately without combining their conclusions.",
+    },
+  ],
+  author: [
+    {
+      id: "author-compare-evidence",
+      label: "Compare Evidence",
+      fullText: "Which selected paper provides stronger evidence, and why?",
+    },
+    {
+      id: "author-compare-limitations",
+      label: "Compare Limitations",
+      fullText: "Compare the explicit limitations and grounded weaknesses across the selected papers.",
+    },
+    {
+      id: "author-relevance",
+      label: "Find Relevant Paper",
+      fullText: "Identify which selected paper is most relevant to my question and explain why.",
+    },
+  ],
+};
+
 export interface ChatPanelProps {
   docHash: string;
   docHashes?: string[];
@@ -99,6 +136,7 @@ export function ChatPanel({
   const effectiveStatus: DocumentStatus =
     documentStatusProp ?? (docHash ? "ready" : "none");
   const chatScope = docHashes?.length ? docHashes : docHash ? [docHash] : [];
+  const isMultiPaperScope = chatScope.length > 1;
 
   const [internalMessages, setInternalMessages] = useState<MessageWithSources[]>([]);
   const messages =
@@ -125,6 +163,9 @@ export function ChatPanel({
   >({});
 
   const [personaMode, setPersonaMode] = useState<PersonaMode>("reader");
+  const suggestionChips = isMultiPaperScope
+    ? MULTI_PAPER_CHIPS[personaMode]
+    : PERSONA_CHIPS[personaMode];
   const [isMobileSuggestionsOpen, setIsMobileSuggestionsOpen] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -492,11 +533,12 @@ export function ChatPanel({
               Let&apos;s start your Research...
             </h3>
             <p className="text-sm font-medium text-text-secondary">
-              Ask a question about the paper.
+              {isMultiPaperScope
+                ? `Ask, compare, or synthesize across ${chatScope.length} selected papers.`
+                : "Ask a question about this paper."}
             </p>
             <p className="text-xs text-text-muted mt-1 max-w-xs">
-              Answers are grounded strictly in the uploaded document with page
-              citations.
+              Answers are grounded strictly in the selected {isMultiPaperScope ? "papers" : "paper"} with paper and page citations.
             </p>
 
             {/* Mobile Centered Suggestions (lg:hidden) */}
@@ -507,7 +549,7 @@ export function ChatPanel({
               <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider text-center mb-0.5">
                 {personaMode === "reader" ? "Reader Suggestions" : "Author Suggestions"}
               </p>
-              {PERSONA_CHIPS[personaMode].map((chip) => (
+              {suggestionChips.map((chip) => (
                 <button
                   key={chip.id}
                   type="button"
@@ -600,7 +642,7 @@ export function ChatPanel({
             data-testid="desktop-suggestion-chips"
             className="hidden lg:flex items-center gap-1.5 flex-1 min-w-0 justify-end"
           >
-            {PERSONA_CHIPS[personaMode].map((chip) => (
+            {suggestionChips.map((chip) => (
               <button
                 key={chip.id}
                 type="button"
@@ -636,7 +678,7 @@ export function ChatPanel({
             </button>
           </div>
           <div className="flex flex-col gap-1.5">
-            {PERSONA_CHIPS[personaMode].map((chip) => (
+            {suggestionChips.map((chip) => (
               <button
                 key={chip.id}
                 type="button"
@@ -679,6 +721,8 @@ export function ChatPanel({
                 ? "Upload a research paper first to ask questions..."
                 : effectiveStatus === "indexing"
                 ? "Indexing paper chunks, please wait..."
+                : isMultiPaperScope
+                ? "Ask across the selected papers..."
                 : "Ask any question about this paper..."
             }
             disabled={isStreaming || effectiveStatus !== "ready"}
@@ -725,7 +769,7 @@ export function ChatPanel({
             {chatScope.length > 0 ? (
               <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-pill border border-border-subtle text-text-secondary font-medium flex-shrink-0">
                 <Sparkles className="w-3 h-3 text-accent-blue" />
-                {chatScope.length} {chatScope.length === 1 ? "document" : "documents"} indexed
+                {chatScope.length} {chatScope.length === 1 ? "paper" : "papers"} selected
               </span>
             ) : null}
             <span className="hidden sm:inline truncate">

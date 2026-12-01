@@ -43,6 +43,13 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 3. **Question Answering Chatbot**:
    - Enable users to ask natural-language questions about the uploaded paper, fully grounded in the document content via RAG flows with citations.
 
+### Workspace usage
+
+- Upload 1–5 papers. Click a paper name to view its PDF and individual summary.
+- Check the papers that chat and export should use; unrelated papers may remain unchecked in the same workspace.
+- Use **Reader** mode for explanation, summary, and comparison, or **Author** mode for grounded critique and improvement suggestions.
+- Export the selected scope and relevant conversation as an editable Word report before leaving. The current workspace and chat are browser-session state and may be lost after a refresh or page close.
+
 ---
 
 ## Key Features

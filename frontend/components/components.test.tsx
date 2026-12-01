@@ -735,7 +735,7 @@ describe("Frontend UI Components", () => {
     it("empty state shows the prompt", () => {
       render(<ChatPanel docHash={docHash} />);
       expect(
-        screen.getByText("Ask a question about the paper.")
+        screen.getByText("Ask a question about this paper.")
       ).toBeDefined();
       expect(screen.getByTestId("chat-empty-state")).toBeDefined();
     });
@@ -997,10 +997,13 @@ describe("Frontend UI Components", () => {
           />
         );
 
-        expect(screen.getByText("2 documents indexed")).toBeDefined();
+        expect(screen.getByText("2 papers selected")).toBeDefined();
+        expect(
+          screen.getByText("Ask, compare, or synthesize across 2 selected papers.")
+        ).toBeDefined();
 
         fireEvent.change(
-          screen.getByPlaceholderText("Ask any question about this paper..."),
+          screen.getByPlaceholderText("Ask across the selected papers..."),
           { target: { value: "Which paper discusses transformers?" } }
         );
         fireEvent.click(screen.getByRole("button", { name: /send message/i }));
@@ -2516,12 +2519,12 @@ describe("Frontend UI Components", () => {
       fireEvent.click(screen.getByRole("button", { name: "Help" }));
 
       const expectedHeadings = [
-        "Getting started",
-        "Reading the summary",
-        "Asking questions",
-        "Citations",
+        "Add papers",
+        "Control the workspace",
+        "Read and verify",
+        "Ask questions",
         "Exporting",
-        "Account",
+        "Session and privacy",
         "Limits",
       ];
 
@@ -2533,7 +2536,7 @@ describe("Frontend UI Components", () => {
       expect(headings).toEqual(expectedHeadings);
     });
 
-    it("contains exact required substrings: '20 MB', '2000 characters', 'one paper'", () => {
+    it("explains multi-paper scope, export, and session limits", () => {
       render(<HelpTestWrapper />);
       fireEvent.click(screen.getByRole("button", { name: "Help" }));
 
@@ -2542,7 +2545,10 @@ describe("Frontend UI Components", () => {
 
       expect(dialogText).toContain("20 MB");
       expect(dialogText).toContain("2000 characters");
-      expect(dialogText).toContain("one paper");
+      expect(dialogText).toContain("Check papers to include them in chat and export");
+      expect(dialogText).toContain("Reader mode");
+      expect(dialogText).toContain("Author mode");
+      expect(dialogText).toContain("may be lost when you refresh or close the page");
     });
 
     it("closes on Escape key press and restores focus to Help button", async () => {
