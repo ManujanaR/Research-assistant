@@ -997,6 +997,8 @@ describe("Frontend UI Components", () => {
           />
         );
 
+        expect(screen.getByText("2 documents indexed")).toBeDefined();
+
         fireEvent.change(
           screen.getByPlaceholderText("Ask any question about this paper..."),
           { target: { value: "Which paper discusses transformers?" } }

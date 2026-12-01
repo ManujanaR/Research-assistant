@@ -722,14 +722,14 @@ export function ChatPanel({
                 <span>Suggestions</span>
               </button>
             )}
-            {docHash ? (
+            {chatScope.length > 0 ? (
               <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-pill border border-border-subtle text-text-secondary font-medium flex-shrink-0">
                 <Sparkles className="w-3 h-3 text-accent-blue" />
-                1 document indexed
+                {chatScope.length} {chatScope.length === 1 ? "document" : "documents"} indexed
               </span>
             ) : null}
             <span className="hidden sm:inline truncate">
-              Strictly Depend on Uploaded PDF
+              Strictly depends on selected {chatScope.length === 1 ? "PDF" : "PDFs"}
             </span>
           </div>
           <span className="flex-shrink-0 font-mono text-[11px] ml-auto">{input.length}/2000</span>
