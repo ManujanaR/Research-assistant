@@ -11,6 +11,7 @@ export interface ProfileMenuProps {
   user: UserResponse;
   onUserUpdate?: (user: UserResponse) => void;
   onSignOut?: () => void;
+  onBeforeSignOut?: () => Promise<void>;
 }
 
 export function computeInitials(displayName?: string | null, email?: string): string {
@@ -31,7 +32,7 @@ export function computeInitials(displayName?: string | null, email?: string): st
   return localPart.slice(0, 2).toUpperCase() || "U";
 }
 
-export function ProfileMenu({ user, onUserUpdate, onSignOut }: ProfileMenuProps) {
+export function ProfileMenu({ user, onUserUpdate, onSignOut, onBeforeSignOut }: ProfileMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [initials, setInitials] = useState<string>("");
   const [activeModal, setActiveModal] = useState<"profile" | "password" | null>(null);
@@ -128,6 +129,11 @@ export function ProfileMenu({ user, onUserUpdate, onSignOut }: ProfileMenuProps)
 
   const handleSignOutClick = async () => {
     setIsOpen(false);
+    try {
+      await onBeforeSignOut?.();
+    } catch {
+      // Sign out even when the final save fails; continuous autosave remains the fallback.
+    }
     try {
       await signOut();
     } catch {

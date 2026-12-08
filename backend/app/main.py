@@ -13,6 +13,7 @@ from app.api.export import router as export_router
 from app.api.literature_matrix import router as literature_matrix_router
 from app.api.summary import router as summary_router
 from app.api.upload import router as upload_router
+from app.api.workspaces import router as workspaces_router
 from app.core.config import get_settings
 from app.db.session import init_db
 
@@ -53,6 +54,7 @@ app.include_router(conversations_router)
 app.include_router(credibility_router)
 app.include_router(export_router)
 app.include_router(literature_matrix_router)
+app.include_router(workspaces_router)
 
 
 @app.get("/health")

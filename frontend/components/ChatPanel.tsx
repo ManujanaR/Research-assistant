@@ -132,6 +132,8 @@ export interface ChatPanelProps {
   ) => void;
   onOpenSource?: (docHash: string | null | undefined, pageNumber: number) => void;
   onConversationComplete?: (messages: MessageWithSources[]) => void;
+  persona?: PersonaMode;
+  onPersonaChange?: (persona: PersonaMode) => void;
 }
 
 export function ChatPanel({
@@ -144,6 +146,8 @@ export function ChatPanel({
   onMessagesChange,
   onOpenSource,
   onConversationComplete,
+  persona: controlledPersona,
+  onPersonaChange,
 }: ChatPanelProps) {
   const effectiveStatus: DocumentStatus =
     documentStatusProp ?? (docHash ? "ready" : "none");
@@ -174,7 +178,12 @@ export function ChatPanel({
     Record<string, boolean>
   >({});
 
-  const [personaMode, setPersonaMode] = useState<PersonaMode>("reader");
+  const [internalPersonaMode, setInternalPersonaMode] = useState<PersonaMode>("reader");
+  const personaMode = controlledPersona ?? internalPersonaMode;
+  const setPersonaMode = (persona: PersonaMode) => {
+    setInternalPersonaMode(persona);
+    onPersonaChange?.(persona);
+  };
   const suggestionChips = isMultiPaperScope
     ? MULTI_PAPER_CHIPS[personaMode]
     : PERSONA_CHIPS[personaMode];

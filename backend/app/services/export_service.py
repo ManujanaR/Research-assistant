@@ -476,6 +476,33 @@ def _resolve_paper_authors(summary: Any, metadata: Any) -> str:
     return NOT_STATED
 
 
+def _add_literature_matrix(doc: Document, rows: list[Any]) -> None:
+    if not rows:
+        return
+    doc.add_page_break()
+    doc.add_heading("Literature Review Matrix", level=1)
+    fields = [
+        ("title", "Paper"),
+        ("problem", "Problem"),
+        ("methodology", "Methodology"),
+        ("dataset_sample", "Dataset / Sample"),
+        ("baselines", "Baselines"),
+        ("metrics", "Metrics"),
+        ("key_results", "Key Results"),
+        ("limitations", "Limitations"),
+        ("reproducibility", "Reproducibility"),
+    ]
+    table = doc.add_table(rows=1, cols=len(fields))
+    table.style = "Table Grid"
+    for cell, (_, heading) in zip(table.rows[0].cells, fields, strict=True):
+        cell.text = heading
+    for row in rows:
+        cells = table.add_row().cells
+        for cell, (field, _) in zip(cells, fields, strict=True):
+            value = row.get(field) if isinstance(row, dict) else getattr(row, field, "")
+            cell.text = str(value or NOT_STATED)
+
+
 def build_docx(
     summary: Any,
     filename: str,
@@ -484,6 +511,7 @@ def build_docx(
     doc_metrics: dict[str, Any] | None = None,
     credibility: Any | None = None,
     metadata: Any | None = None,
+    matrix_rows: list[Any] | None = None,
 ) -> bytes:
     """Build an in-memory executive Word document (.docx) matching ground truth reference layout.
 
@@ -997,6 +1025,7 @@ def build_docx(
         color=RGB_TEXT_SLATE,
     )
 
+    _add_literature_matrix(doc, matrix_rows or [])
     bio = io.BytesIO()
     doc.save(bio)
     return bio.getvalue()
@@ -1006,6 +1035,7 @@ def build_multi_docx(
     papers: list[dict[str, Any]],
     date: str,
     messages: list[ExportMessage] | None = None,
+    matrix_rows: list[Any] | None = None,
 ) -> bytes:
     """Build an editable workspace report matching the readable reference layout."""
     doc = Document()
@@ -1231,6 +1261,7 @@ def build_multi_docx(
         empty.runs[0].italic = True
         empty.runs[0].font.color.rgb = RGB_TEXT_MUTED
 
+    _add_literature_matrix(doc, matrix_rows or [])
     bio = io.BytesIO()
     doc.save(bio)
     return bio.getvalue()

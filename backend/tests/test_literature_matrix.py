@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from docx import Document
 
+from app.services.export_service import build_docx
 from app.services.literature_matrix import (
     extract_matrix_row,
     matrix_to_csv,
@@ -56,3 +57,27 @@ async def test_matrix_extraction_and_exports() -> None:
     document = Document(BytesIO(matrix_to_docx([row])))
     assert document.paragraphs[0].text == "Literature Review Matrix"
     assert document.tables[0].cell(1, 0).text == "Paper A"
+
+    report = Document(
+        BytesIO(
+            build_docx(
+                {
+                    "header": {
+                        "title": "Paper A",
+                        "authors": "Author",
+                        "abstract": "Abstract",
+                    },
+                    "problem_statement": "Problem",
+                    "methodology": "Method",
+                    "key_results": "91%",
+                    "conclusion": "Conclusion",
+                },
+                "paper.pdf",
+                "December 8, 2026",
+                matrix_rows=[row],
+            )
+        )
+    )
+    assert "Literature Review Matrix" in [
+        paragraph.text for paragraph in report.paragraphs
+    ]

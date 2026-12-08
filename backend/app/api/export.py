@@ -19,6 +19,7 @@ from app.models.credibility import DocumentCredibility
 from app.models.document import DocumentMetadata
 from app.models.user import User
 from app.schemas.export import ExportMessage, ExportRequest
+from app.schemas.literature_matrix import LiteratureMatrixRow
 from app.services.cache import SummaryCache
 from app.services.export_service import build_docx, build_multi_docx
 from app.services.ownership_service import is_owner
@@ -140,6 +141,34 @@ async def export_report(
         verification_pages = valid_source_pages.get(primary_hash, set())
     verified_messages = _verify_export_sources(request.messages, verification_pages)
 
+    matrix_rows: list[LiteratureMatrixRow] = []
+    for doc_hash in doc_hashes:
+        metadata = metadata_by_hash[doc_hash]
+        summary = summaries[doc_hash] or {}
+        header = summary.get("header", {}) if isinstance(summary, dict) else {}
+        matrix_rows.append(
+            LiteratureMatrixRow(
+                doc_hash=doc_hash,
+                title=(metadata.title if metadata and metadata.title else None)
+                or header.get("title")
+                or doc_hash[:8],
+                problem=str(
+                    summary.get("problem_statement") or "Not stated in the paper."
+                ),
+                methodology=str(
+                    summary.get("methodology") or "Not stated in the paper."
+                ),
+                dataset_sample="Not stated in the structured summary.",
+                baselines="Not stated in the structured summary.",
+                metrics="Not stated in the structured summary.",
+                key_results=str(
+                    summary.get("key_results") or "Not stated in the paper."
+                ),
+                limitations="Not stated in the structured summary.",
+                reproducibility="Not stated in the structured summary.",
+            )
+        )
+
     # Step 5: Build Word document (.docx) in memory
     date_str = datetime.now(UTC).strftime("%B %d, %Y")
     if len(doc_hashes) == 1:
@@ -152,6 +181,7 @@ async def export_report(
             metrics_by_hash[primary_hash],
             credibility_by_hash[primary_hash],
             metadata_by_hash[primary_hash],
+            matrix_rows,
         )
     else:
         papers = []
@@ -174,7 +204,7 @@ async def export_report(
                 }
             )
         docx_bytes = await asyncio.to_thread(
-            build_multi_docx, papers, date_str, verified_messages
+            build_multi_docx, papers, date_str, verified_messages, matrix_rows
         )
 
     duration = time.perf_counter() - start_time

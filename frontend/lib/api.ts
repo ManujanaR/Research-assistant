@@ -67,6 +67,30 @@ export interface ConversationResponse {
   messages: PersistedChatMessage[];
 }
 
+export interface WorkspaceSummary {
+  id: string;
+  name: string;
+  document_hashes: string[];
+  paper_titles: string[];
+  updated_at: string;
+}
+
+export interface WorkspaceResponse extends WorkspaceSummary {
+  selected_document_hashes: string[];
+  active_document_hash: string;
+  messages: PersistedChatMessage[];
+  persona: "reader" | "author";
+}
+
+export interface WorkspaceWrite {
+  name?: string;
+  document_hashes: string[];
+  selected_document_hashes: string[];
+  active_document_hash: string;
+  messages: PersistedChatMessage[];
+  persona: "reader" | "author";
+}
+
 export interface LiteratureMatrixRow {
   doc_hash: string;
   title: string;
@@ -608,6 +632,64 @@ export async function saveConversation(
   });
   if (!response.ok) throw await parseErrorResponse(response);
   return (await response.json()) as ConversationResponse;
+}
+
+export async function listWorkspaces(search = ""): Promise<WorkspaceSummary[]> {
+  const response = await fetch(
+    `${BASE_URL}/api/workspaces?search=${encodeURIComponent(search)}`,
+    { credentials: "include" }
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+  return (await response.json()) as WorkspaceSummary[];
+}
+
+export async function getWorkspace(id: string): Promise<WorkspaceResponse> {
+  const response = await fetch(`${BASE_URL}/api/workspaces/${encodeURIComponent(id)}`, {
+    credentials: "include",
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return (await response.json()) as WorkspaceResponse;
+}
+
+export async function createWorkspace(data: WorkspaceWrite): Promise<WorkspaceResponse> {
+  const response = await fetch(`${BASE_URL}/api/workspaces`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return (await response.json()) as WorkspaceResponse;
+}
+
+export async function updateWorkspace(id: string, data: WorkspaceWrite): Promise<WorkspaceResponse> {
+  const response = await fetch(`${BASE_URL}/api/workspaces/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return (await response.json()) as WorkspaceResponse;
+}
+
+export async function renameWorkspace(id: string, name: string): Promise<WorkspaceResponse> {
+  const response = await fetch(`${BASE_URL}/api/workspaces/${encodeURIComponent(id)}/name`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ name }),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return (await response.json()) as WorkspaceResponse;
+}
+
+export async function deleteWorkspace(id: string): Promise<void> {
+  const response = await fetch(`${BASE_URL}/api/workspaces/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
 }
 
 export async function generateLiteratureMatrix(

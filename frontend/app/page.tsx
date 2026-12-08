@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, MessageSquare, Sparkles } from "lucide-react";
 import { AuthPanel } from "@/components/AuthPanel";
 import { ProfileMenu } from "@/components/ProfileMenu";
@@ -10,7 +10,7 @@ import { ChatPanel, MessageWithSources, DocumentStatus } from "@/components/Chat
 import { ExportButton } from "@/components/ExportButton";
 import { ViewPdfButton } from "@/components/ViewPdfButton";
 import { PdfViewerDrawer } from "@/components/PdfViewerDrawer";
-import { LiteratureMatrixButton } from "@/components/LiteratureMatrixButton";
+import { HistoryButton } from "@/components/HistoryButton";
 import { HelpButton } from "@/components/HelpButton";
 import { HelpPanel } from "@/components/HelpPanel";
 import {
@@ -19,12 +19,14 @@ import {
   SummaryResponse,
   UploadResponse,
   UserResponse,
+  WorkspaceResponse,
+  WorkspaceWrite,
+  createWorkspace,
   getMe,
   getProfile,
   getSummary,
-  loadConversation,
   listDocuments,
-  saveConversation,
+  updateWorkspace,
 } from "@/lib/api";
 
 type MobileTab = "source" | "chat" | "studio";
@@ -58,7 +60,9 @@ export default function Home() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const activeUploadHashRef = useRef("");
   const summaryAbortControllerRef = useRef<AbortController | null>(null);
-  const restoredUserIdRef = useRef("");
+  const workspaceIdRef = useRef<string | null>(null);
+  const workspaceSaveRef = useRef<Promise<unknown> | null>(null);
+  const [personaMode, setPersonaMode] = useState<"reader" | "author">("reader");
 
   const documentStatus: DocumentStatus = isIndexing
     ? "indexing"
@@ -93,9 +97,10 @@ export default function Home() {
       ? [activeDocHash]
       : [];
   const chatScopeKey = chatScope.slice().sort().join(":");
-  const currentChatMessages = chatScopeKey
-    ? chatMessagesByDoc[chatScopeKey] ?? []
-    : [];
+  const currentChatMessages = useMemo(
+    () => (chatScopeKey ? chatMessagesByDoc[chatScopeKey] ?? [] : []),
+    [chatScopeKey, chatMessagesByDoc]
+  );
 
   const handleChatMessagesChange = (
     updater:
@@ -114,42 +119,44 @@ export default function Home() {
     });
   };
 
-  useEffect(() => {
-    if (!currentUser || !chatScopeKey) return;
-    let active = true;
-    const scopeHashes = chatScopeKey.split(":");
-    loadConversation(scopeHashes)
-      .then((conversation) => {
-        if (!active) return;
-        const restored = conversation.messages.map((message) => ({
-          id: message.id,
-          role: message.role,
-          content: message.content,
-          sources: message.sources,
-          verification: message.verification ?? undefined,
-          scopeDocumentHashes: message.scope_document_hashes,
-        }));
-        setChatMessagesByDoc((prev) => ({ ...prev, [chatScopeKey]: restored }));
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [chatScopeKey, currentUser]);
-
-  const persistConversation = (messages: MessageWithSources[]) => {
-    void saveConversation(
-      chatScope,
-      messages.slice(-200).map((message) => ({
+  const workspacePayload = useCallback((): WorkspaceWrite | null => {
+    const scopeHashes = chatScopeKey ? chatScopeKey.split(":") : [];
+    if (!documents.length || !scopeHashes.length || !activeDocHash) return null;
+    return {
+      document_hashes: documents.map((document) => document.doc_hash),
+      selected_document_hashes: scopeHashes,
+      active_document_hash: activeDocHash,
+      persona: personaMode,
+      messages: currentChatMessages.slice(-200).map((message) => ({
         id: message.id,
         role: message.role,
         content: message.content,
         sources: message.sources ?? [],
         verification: message.verification,
-        scope_document_hashes: message.scopeDocumentHashes ?? chatScope,
-      }))
-    ).catch(() => undefined);
-  };
+        scope_document_hashes: message.scopeDocumentHashes ?? scopeHashes,
+      })),
+    };
+  }, [documents, chatScopeKey, activeDocHash, personaMode, currentChatMessages]);
+
+  const flushWorkspace = useCallback(async () => {
+    const payload = workspacePayload();
+    if (!payload) return;
+    await workspaceSaveRef.current?.catch(() => undefined);
+    const pending = workspaceIdRef.current
+      ? updateWorkspace(workspaceIdRef.current, payload)
+      : createWorkspace(payload).then((workspace) => {
+          workspaceIdRef.current = workspace.id;
+          return workspace;
+        });
+    workspaceSaveRef.current = pending;
+    await pending;
+  }, [workspacePayload]);
+
+  useEffect(() => {
+    if (!currentUser || !chatScope.length) return;
+    const timer = window.setTimeout(() => void flushWorkspace().catch(() => undefined), 800);
+    return () => window.clearTimeout(timer);
+  }, [currentUser, chatScope.length, flushWorkspace]);
 
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const helpButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -225,32 +232,6 @@ export default function Home() {
       isMounted = false;
     };
   }, []);
-
-  useEffect(() => {
-    if (!currentUser || restoredUserIdRef.current === currentUser.id) return;
-    restoredUserIdRef.current = currentUser.id;
-    let active = true;
-    listDocuments()
-      .then(async (restoredDocuments) => {
-        if (!active || !restoredDocuments.length) return;
-        const first = restoredDocuments[0];
-        setDocuments(restoredDocuments.slice(0, 5));
-        setSelectedDocHashes([first.doc_hash]);
-        setUploadResult(first);
-        try {
-          const restoredSummary = await getSummary(first.doc_hash);
-          if (!active) return;
-          setSummary(restoredSummary);
-          setSummariesByDoc({ [first.doc_hash]: restoredSummary });
-        } catch {
-          if (active) setSummaryError("Could not restore the paper summary.");
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [currentUser]);
 
   // Hydration & memory rule: capture file selection in onChange/drop, store blob URL in state,
   // and revoke previous blob URL safely when a new file is uploaded or session resets.
@@ -351,6 +332,42 @@ export default function Home() {
     setIsSummaryLoading(false);
     setActiveTab("chat");
     setChatMessagesByDoc({});
+    workspaceIdRef.current = null;
+    setPersonaMode("reader");
+  };
+
+  const handleRestoreWorkspace = async (workspace: WorkspaceResponse) => {
+    const library = await listDocuments();
+    const restoredDocuments = library.filter((document) =>
+      workspace.document_hashes.includes(document.doc_hash)
+    );
+    const activeDocument =
+      restoredDocuments.find(
+        (document) => document.doc_hash === workspace.active_document_hash
+      ) ?? restoredDocuments[0];
+    if (!activeDocument) {
+      throw new Error("The papers in this workspace are no longer available.");
+    }
+    const key = workspace.selected_document_hashes.slice().sort().join(":");
+    setDocuments(restoredDocuments);
+    setSelectedDocHashes(workspace.selected_document_hashes);
+    setUploadResult(activeDocument);
+    activeUploadHashRef.current = activeDocument.doc_hash;
+    setChatMessagesByDoc({
+      [key]: workspace.messages.map((message) => ({
+        id: message.id,
+        role: message.role,
+        content: message.content,
+        sources: message.sources,
+        verification: message.verification ?? undefined,
+        scopeDocumentHashes: message.scope_document_hashes,
+      })),
+    });
+    setPersonaMode(workspace.persona);
+    workspaceIdRef.current = workspace.id;
+    const restoredSummary = await getSummary(activeDocument.doc_hash);
+    setSummary(restoredSummary);
+    setSummariesByDoc({ [activeDocument.doc_hash]: restoredSummary });
   };
 
   const handleSelectDocument = async (docHash: string) => {
@@ -522,6 +539,7 @@ export default function Home() {
         user={currentUser}
         onUserUpdate={(updated) => setCurrentUser(updated)}
         onSignOut={handleSignOut}
+        onBeforeSignOut={flushWorkspace}
       />
 
       <ExportButton
@@ -534,7 +552,7 @@ export default function Home() {
         }))}
       />
 
-      <LiteratureMatrixButton docHashes={chatScope} />
+      <HistoryButton onRestore={handleRestoreWorkspace} />
 
       <ViewPdfButton
         ref={viewPdfButtonRef}
@@ -593,7 +611,8 @@ export default function Home() {
             messages={currentChatMessages}
             onMessagesChange={handleChatMessagesChange}
             onOpenSource={handleOpenSource}
-            onConversationComplete={persistConversation}
+            persona={personaMode}
+            onPersonaChange={setPersonaMode}
           />
         </section>
 
@@ -656,7 +675,8 @@ export default function Home() {
               messages={currentChatMessages}
               onMessagesChange={handleChatMessagesChange}
               onOpenSource={handleOpenSource}
-              onConversationComplete={persistConversation}
+              persona={personaMode}
+              onPersonaChange={setPersonaMode}
             />
           </div>
           <div
