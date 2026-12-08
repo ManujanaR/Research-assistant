@@ -48,7 +48,7 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 - Upload 1–5 papers. Click a paper name to view its PDF and individual summary.
 - Check the papers that chat and export should use; unrelated papers may remain unchecked in the same workspace.
 - Use **Reader** mode for explanation, summary, and comparison, or **Author** mode for grounded critique and improvement suggestions.
-- Export the selected scope and relevant conversation as an editable Word report before leaving. The current workspace and chat are browser-session state and may be lost after a refresh or page close.
+- Export the selected scope and relevant conversation as an editable Word report. Signed-in workspaces autosave and can be restored from **History** after reopening the app.
 
 ---
 
@@ -73,6 +73,7 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 - **Smart Intent Classification**: Distinguishes casual day-to-day chat, greetings, and off-topic trivia from paper inquiries, responding naturally without unnecessary vector searches or hallucinated citations.
 - **Natural-Language RAG Chat**: Context-aware query rewriting, cosine-distance filtered retrieval, and collapsible page-level citations.
 - **Authentication & Research Profiles**: Two-step onboarding collects a display name plus optional role, institution, research interests, and preferred response language. Secure email/password login uses JWT in HttpOnly cookies, with documents and chats scoped to each user in SQLite.
+- **Installable Mobile Web App**: A PWA manifest, Android and Apple icons, safe-area layout, guided installation, update notices, and a privacy-safe offline screen provide an app-like experience while keeping PDFs, chats, summaries, API responses, and authentication data out of the service-worker cache.
 - **Crash & Restart Resilience**: Persistent disk-backed summaries and ChromaDB vector collections enable instant session recovery after server restarts.
 
 ---
@@ -179,6 +180,12 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+### Install on a phone
+
+- **Android Chrome / Samsung Internet**: Open the header **More** menu and choose **Install app**. If the browser does not offer a native prompt, use its **Install app** or **Add to Home screen** menu item.
+- **iPhone / iPad**: Open the site in Safari, choose **Share → Add to Home Screen**, and enable **Open as Web App** when offered.
+- Older or unsupported browsers may create a home-screen shortcut instead. Research features require a network connection; the offline cache contains only public application assets and the offline notice.
 
 ---
 

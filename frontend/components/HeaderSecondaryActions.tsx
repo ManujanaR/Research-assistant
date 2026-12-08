@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MoreVertical } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
+import { PwaInstallControl } from "./PwaInstallControl";
 
 export function HeaderSecondaryActions() {
   const [isOpen, setIsOpen] = useState(false);
@@ -42,6 +43,7 @@ export function HeaderSecondaryActions() {
         onClick={() => setIsOpen(false)}
         className={`${isOpen ? "flex" : "hidden"} absolute right-0 top-12 z-50 items-center gap-1.5 rounded-2xl border border-border-subtle bg-surface-panel p-2 shadow-xl sm:static sm:flex sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none`}
       >
+        <PwaInstallControl />
         <ThemeToggle />
       </div>
     </div>

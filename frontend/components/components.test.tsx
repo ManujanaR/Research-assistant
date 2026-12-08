@@ -19,6 +19,7 @@ import { ChatPanel } from "./ChatPanel";
 import { ExportButton } from "./ExportButton";
 import { ThemeToggle } from "./ThemeToggle";
 import { HeaderSecondaryActions } from "./HeaderSecondaryActions";
+import { PwaInstallControl } from "./PwaInstallControl";
 import { AuthPanel } from "./AuthPanel";
 import { ConvertLink } from "./ConvertLink";
 import { CredibilityCard } from "./CredibilityCard";
@@ -1796,6 +1797,15 @@ describe("Frontend UI Components", () => {
 
       fireEvent.keyDown(document, { key: "Escape" });
       expect(more.getAttribute("aria-expanded")).toBe("false");
+    });
+  });
+
+  describe("PwaInstallControl", () => {
+    it("shows browser installation guidance when no native prompt is available", () => {
+      render(<PwaInstallControl />);
+      fireEvent.click(screen.getByRole("button", { name: "Install app" }));
+      expect(screen.getByRole("dialog", { name: "Install Research Assistant" })).toBeDefined();
+      expect(screen.getByText(/Add to Home screen/i)).toBeDefined();
     });
   });
 

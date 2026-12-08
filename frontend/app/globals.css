@@ -81,3 +81,10 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+@media (display-mode: standalone) {
+  .standalone-safe-header {
+    height: calc(4rem + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
+
