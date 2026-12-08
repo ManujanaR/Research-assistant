@@ -55,6 +55,31 @@ export interface AnswerVerification {
   claims: ClaimEvidence[];
 }
 
+export interface PersistedChatMessage extends ChatMessage {
+  id: string;
+  sources: ChatSource[];
+  verification?: AnswerVerification | null;
+  scope_document_hashes: string[];
+}
+
+export interface ConversationResponse {
+  document_hashes: string[];
+  messages: PersistedChatMessage[];
+}
+
+export interface LiteratureMatrixRow {
+  doc_hash: string;
+  title: string;
+  problem: string;
+  methodology: string;
+  dataset_sample: string;
+  baselines: string;
+  metrics: string;
+  key_results: string;
+  limitations: string;
+  reproducibility: string;
+}
+
 export interface UserResponse {
   id: string;
   email: string;
@@ -370,6 +395,14 @@ export async function uploadPdf(file: File): Promise<UploadResponse> {
   return (await response.json()) as UploadResponse;
 }
 
+export async function listDocuments(): Promise<UploadResponse[]> {
+  const response = await fetch(`${BASE_URL}/api/documents`, {
+    credentials: "include",
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return (await response.json()) as UploadResponse[];
+}
+
 export async function getSummary(
   docHash: string,
   signal?: AbortSignal
@@ -548,6 +581,61 @@ export async function streamChat(
   if (!finished) {
     handlers.onError("Stream closed unexpectedly before completion");
   }
+}
+
+export async function loadConversation(
+  documentHashes: string[]
+): Promise<ConversationResponse> {
+  const response = await fetch(`${BASE_URL}/api/conversations/load`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ document_hashes: documentHashes }),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return (await response.json()) as ConversationResponse;
+}
+
+export async function saveConversation(
+  documentHashes: string[],
+  messages: PersistedChatMessage[]
+): Promise<ConversationResponse> {
+  const response = await fetch(`${BASE_URL}/api/conversations`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ document_hashes: documentHashes, messages }),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return (await response.json()) as ConversationResponse;
+}
+
+export async function generateLiteratureMatrix(
+  documentHashes: string[]
+): Promise<LiteratureMatrixRow[]> {
+  const response = await fetch(`${BASE_URL}/api/literature-matrix`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ document_hashes: documentHashes }),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  const data = (await response.json()) as { rows: LiteratureMatrixRow[] };
+  return data.rows;
+}
+
+export async function exportLiteratureMatrix(
+  format: "csv" | "docx",
+  rows: LiteratureMatrixRow[]
+): Promise<Blob> {
+  const response = await fetch(`${BASE_URL}/api/literature-matrix/export`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ format, rows }),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.blob();
 }
 
 export async function exportReport(

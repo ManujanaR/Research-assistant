@@ -250,3 +250,52 @@ async def upload_document(
         )
     finally:
         await file.close()
+
+
+@router.get("/documents", response_model=list[UploadResponse])
+async def list_documents(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    chroma_client: Annotated[ClientAPI, Depends(get_chroma_client)],
+) -> list[UploadResponse]:
+    """List the authenticated user's indexed papers for workspace restoration."""
+    from app.models.document import DocumentMetadata, DocumentOwnership
+
+    ownerships = (
+        db.query(DocumentOwnership)
+        .filter(DocumentOwnership.owner_id == current_user.id)
+        .order_by(DocumentOwnership.created_at.asc())
+        .all()
+    )
+    documents: list[UploadResponse] = []
+    for ownership in ownerships:
+        metadata = db.get(DocumentMetadata, ownership.doc_hash)
+        try:
+            collection = chroma_client.get_collection(
+                name=get_chroma_collection_name(ownership.doc_hash)
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "Skipping unavailable indexed document %s: %s",
+                ownership.doc_hash,
+                type(exc).__name__,
+            )
+            continue
+        collection_metadata = collection.metadata or {}
+        page_count = collection_metadata.get("page_count") or get_document_page_count(
+            ownership.doc_hash, client=chroma_client
+        )
+        title = (
+            metadata.title if metadata and metadata.title else ownership.doc_hash[:8]
+        )
+        documents.append(
+            UploadResponse(
+                doc_hash=ownership.doc_hash,
+                filename=f"{title}.pdf",
+                size_bytes=0,
+                page_count=int(page_count),
+                chunk_count=collection.count(),
+                ocr_used=bool(collection_metadata.get("ocr_used", False)),
+            )
+        )
+    return documents

@@ -59,6 +59,8 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 - **Cross-Section Comparison & Dual-Pass Retrieval**: Answers comparative queries (e.g. Abstract vs. Results) using structured intent classification and dual-pass chunk retrieval.
 - **Bounded Multi-Agent Analysis**: Complex comparison and multi-paper questions pass through coordinator, analyst, and evidence-verifier roles before the final streamed answer; ordinary questions keep the faster single-pass RAG path.
 - **Claim–Evidence Verification**: Grounded answers receive a post-generation support check that maps material claims back to server-validated paper and page provenance and flags partial or unsupported claims.
+- **Persistent Research Workspaces**: User-scoped conversations, citations, and evidence checks survive refreshes in SQLite.
+- **Literature Review Matrix**: Compare problem, methodology, data, baselines, metrics, results, limitations, and reproducibility across selected papers, with CSV and DOCX export.
 - **Interactive Persona Modes**: **Reader Mode** stays strictly evidence-based, while **Author Mode** separates explicit limitations from clearly labeled, document-grounded critique and requirements gaps.
 - **Multi-Paper Workspaces**: Upload 1–5 papers, select the exact chat scope, compare related or unrelated work safely, and retain paper identity in every citation and workspace export.
 - **Editable Word Export (`.docx`)**: One-click A4 literature-review reports with readable paper sections, metadata tables, structured summaries, scoped Q&A transcripts, citations, and numbered pages.

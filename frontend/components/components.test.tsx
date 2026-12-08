@@ -495,6 +495,26 @@ describe("Frontend UI Components", () => {
       expect(container.firstChild).toBeNull();
       expect(screen.queryByTestId("citation-block")).toBeNull();
     });
+
+    it("opens a source at its validated document and page", () => {
+      const onOpenSource = vi.fn();
+      const source = {
+        page_number: 6,
+        snippet: "Evidence",
+        doc_hash: "a".repeat(64),
+      };
+      render(
+        <SourceCard
+          source={source}
+          initiallyExpanded={true}
+          onOpenSource={onOpenSource}
+        />
+      );
+
+      fireEvent.click(screen.getByTestId("page-badge"));
+
+      expect(onOpenSource).toHaveBeenCalledWith(source);
+    });
   });
 
   describe("SourcePanel and StudioPanel", () => {
@@ -2723,6 +2743,23 @@ describe("Frontend UI Components", () => {
       expect(dialog).toBeDefined();
       expect(dialog.getAttribute("aria-modal")).toBe("true");
       expect(dialog.getAttribute("aria-label")).toBe("Original PDF Document");
+    });
+
+    it("opens the embedded PDF at a requested page", () => {
+      render(
+        <PdfViewerDrawer
+          isOpen={true}
+          onClose={vi.fn()}
+          blobUrl="blob:http://localhost:3000/test.pdf"
+          filename="test.pdf"
+          pageNumber={7}
+        />
+      );
+
+      const preview = screen.getByLabelText("PDF Document Preview");
+      expect(preview.getAttribute("data")).toBe(
+        "blob:http://localhost:3000/test.pdf#page=7"
+      );
     });
 
     it("Escape, the close button, and a backdrop click each close the drawer", async () => {

@@ -10,6 +10,7 @@ import { ChatPanel, MessageWithSources, DocumentStatus } from "@/components/Chat
 import { ExportButton } from "@/components/ExportButton";
 import { ViewPdfButton } from "@/components/ViewPdfButton";
 import { PdfViewerDrawer } from "@/components/PdfViewerDrawer";
+import { LiteratureMatrixButton } from "@/components/LiteratureMatrixButton";
 import { HelpButton } from "@/components/HelpButton";
 import { HelpPanel } from "@/components/HelpPanel";
 import {
@@ -21,6 +22,9 @@ import {
   getMe,
   getProfile,
   getSummary,
+  loadConversation,
+  listDocuments,
+  saveConversation,
 } from "@/lib/api";
 
 type MobileTab = "source" | "chat" | "studio";
@@ -54,6 +58,7 @@ export default function Home() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const activeUploadHashRef = useRef("");
   const summaryAbortControllerRef = useRef<AbortController | null>(null);
+  const restoredUserIdRef = useRef("");
 
   const documentStatus: DocumentStatus = isIndexing
     ? "indexing"
@@ -109,10 +114,48 @@ export default function Home() {
     });
   };
 
+  useEffect(() => {
+    if (!currentUser || !chatScopeKey) return;
+    let active = true;
+    const scopeHashes = chatScopeKey.split(":");
+    loadConversation(scopeHashes)
+      .then((conversation) => {
+        if (!active) return;
+        const restored = conversation.messages.map((message) => ({
+          id: message.id,
+          role: message.role,
+          content: message.content,
+          sources: message.sources,
+          verification: message.verification ?? undefined,
+          scopeDocumentHashes: message.scope_document_hashes,
+        }));
+        setChatMessagesByDoc((prev) => ({ ...prev, [chatScopeKey]: restored }));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [chatScopeKey, currentUser]);
+
+  const persistConversation = (messages: MessageWithSources[]) => {
+    void saveConversation(
+      chatScope,
+      messages.slice(-200).map((message) => ({
+        id: message.id,
+        role: message.role,
+        content: message.content,
+        sources: message.sources ?? [],
+        verification: message.verification,
+        scope_document_hashes: message.scopeDocumentHashes ?? chatScope,
+      }))
+    ).catch(() => undefined);
+  };
+
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const helpButtonRef = useRef<HTMLButtonElement | null>(null);
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [isPdfViewerOpen, setIsPdfViewerOpen] = useState(false);
+  const [pdfPageNumber, setPdfPageNumber] = useState<number | null>(null);
   const currentBlobUrlRef = useRef<string | null>(null);
   const blobUrlsByDocRef = useRef<Record<string, string>>({});
   const viewPdfButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -182,6 +225,32 @@ export default function Home() {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!currentUser || restoredUserIdRef.current === currentUser.id) return;
+    restoredUserIdRef.current = currentUser.id;
+    let active = true;
+    listDocuments()
+      .then(async (restoredDocuments) => {
+        if (!active || !restoredDocuments.length) return;
+        const first = restoredDocuments[0];
+        setDocuments(restoredDocuments.slice(0, 5));
+        setSelectedDocHashes([first.doc_hash]);
+        setUploadResult(first);
+        try {
+          const restoredSummary = await getSummary(first.doc_hash);
+          if (!active) return;
+          setSummary(restoredSummary);
+          setSummariesByDoc({ [first.doc_hash]: restoredSummary });
+        } catch {
+          if (active) setSummaryError("Could not restore the paper summary.");
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [currentUser]);
 
   // Hydration & memory rule: capture file selection in onChange/drop, store blob URL in state,
   // and revoke previous blob URL safely when a new file is uploaded or session resets.
@@ -284,7 +353,7 @@ export default function Home() {
     setChatMessagesByDoc({});
   };
 
-  const handleSelectDocument = (docHash: string) => {
+  const handleSelectDocument = async (docHash: string) => {
     const document = documents.find((item) => item.doc_hash === docHash);
     if (!document) return;
     activeUploadHashRef.current = docHash;
@@ -292,9 +361,38 @@ export default function Home() {
     const blobUrl = blobUrlsByDocRef.current[docHash] ?? null;
     currentBlobUrlRef.current = blobUrl;
     setPdfBlobUrl(blobUrl);
-    setSummary(summariesByDoc[docHash] ?? null);
+    const cachedSummary = summariesByDoc[docHash] ?? null;
+    setSummary(cachedSummary);
     setSummaryError(null);
-    setIsSummaryLoading(false);
+    setIsSummaryLoading(!cachedSummary);
+    if (!cachedSummary) {
+      try {
+        const loadedSummary = await getSummary(docHash);
+        setSummariesByDoc((prev) => ({ ...prev, [docHash]: loadedSummary }));
+        if (activeUploadHashRef.current === docHash) setSummary(loadedSummary);
+      } catch (err) {
+        if (activeUploadHashRef.current === docHash) {
+          setSummaryError(
+            err instanceof Error ? err.message : "Could not load the paper summary."
+          );
+        }
+      } finally {
+        if (activeUploadHashRef.current === docHash) setIsSummaryLoading(false);
+      }
+    }
+  };
+
+  const handleOpenSource = (
+    docHash: string | null | undefined,
+    pageNumber: number
+  ) => {
+    const target =
+      documents.find((document) => document.doc_hash === docHash) ?? uploadResult;
+    if (!target) return;
+    if (target.doc_hash !== uploadResult?.doc_hash) void handleSelectDocument(target.doc_hash);
+    setPdfBlobUrl(blobUrlsByDocRef.current[target.doc_hash] ?? null);
+    setPdfPageNumber(pageNumber);
+    setIsPdfViewerOpen(true);
   };
 
   const handleToggleDocument = (docHash: string) => {
@@ -404,6 +502,7 @@ export default function Home() {
         onClose={() => setIsPdfViewerOpen(false)}
         blobUrl={pdfBlobUrl}
         filename={uploadResult?.filename}
+        pageNumber={pdfPageNumber}
         triggerRef={viewPdfButtonRef}
       />
 
@@ -434,6 +533,8 @@ export default function Home() {
           scope_document_hashes: m.scopeDocumentHashes,
         }))}
       />
+
+      <LiteratureMatrixButton docHashes={chatScope} />
 
       <ViewPdfButton
         ref={viewPdfButtonRef}
@@ -491,6 +592,8 @@ export default function Home() {
             fileInputRef={fileInputRef}
             messages={currentChatMessages}
             onMessagesChange={handleChatMessagesChange}
+            onOpenSource={handleOpenSource}
+            onConversationComplete={persistConversation}
           />
         </section>
 
@@ -552,6 +655,8 @@ export default function Home() {
               fileInputRef={fileInputRef}
               messages={currentChatMessages}
               onMessagesChange={handleChatMessagesChange}
+              onOpenSource={handleOpenSource}
+              onConversationComplete={persistConversation}
             />
           </div>
           <div
@@ -611,6 +716,7 @@ export default function Home() {
         onClose={() => setIsPdfViewerOpen(false)}
         blobUrl={pdfBlobUrl}
         filename={uploadResult?.filename}
+        pageNumber={pdfPageNumber}
         triggerRef={viewPdfButtonRef}
       />
 

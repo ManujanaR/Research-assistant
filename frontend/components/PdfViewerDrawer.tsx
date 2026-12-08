@@ -10,6 +10,7 @@ export interface PdfViewerDrawerProps {
   blobUrl: string | null;
   triggerRef?: React.RefObject<HTMLButtonElement | null>;
   filename?: string | null;
+  pageNumber?: number | null;
 }
 
 export function PdfViewerDrawer({
@@ -18,6 +19,7 @@ export function PdfViewerDrawer({
   blobUrl,
   triggerRef,
   filename,
+  pageNumber,
 }: PdfViewerDrawerProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -99,6 +101,10 @@ export function PdfViewerDrawer({
     return null;
   }
 
+  const viewerUrl = blobUrl
+    ? `${blobUrl.split("#", 1)[0]}${pageNumber ? `#page=${pageNumber}` : ""}`
+    : "";
+
   const content = (
     <div className="fixed inset-0 z-50 overflow-hidden" role="presentation">
       {/* Backdrop */}
@@ -143,7 +149,7 @@ export function PdfViewerDrawer({
           <div className="flex items-center gap-1.5 flex-shrink-0">
             {blobUrl && (
               <a
-                href={blobUrl}
+                href={viewerUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Open in new tab"
@@ -169,7 +175,7 @@ export function PdfViewerDrawer({
         {/* PDF Object Embed with Fallback */}
         <div className="flex-1 w-full h-full min-h-0 bg-slate-100 dark:bg-slate-900/60 p-2 sm:p-3 overflow-hidden flex flex-col">
           <object
-            data={blobUrl || ""}
+            data={viewerUrl}
             type="application/pdf"
             aria-label="PDF Document Preview"
             className="w-full h-full flex-1 rounded-xl border border-border-subtle bg-surface-panel shadow-inner"
@@ -192,7 +198,7 @@ export function PdfViewerDrawer({
               </div>
               {blobUrl ? (
                 <a
-                  href={blobUrl}
+                  href={viewerUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 dark:bg-accent-blue dark:text-black rounded-xl transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"

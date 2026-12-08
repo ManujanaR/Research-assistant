@@ -9,6 +9,7 @@ export interface SourceCardProps {
   sources?: ChatSource[];
   index?: number;
   initiallyExpanded?: boolean;
+  onOpenSource?: (source: ChatSource) => void;
 }
 
 export function SourceCard({
@@ -16,6 +17,7 @@ export function SourceCard({
   sources,
   index,
   initiallyExpanded = false,
+  onOpenSource,
 }: SourceCardProps) {
   const [isExpanded, setIsExpanded] = useState(initiallyExpanded);
 
@@ -32,6 +34,7 @@ export function SourceCard({
             source={s}
             index={idx}
             initiallyExpanded={initiallyExpanded}
+            onOpenSource={onOpenSource}
           />
         ))}
       </div>
@@ -82,12 +85,15 @@ export function SourceCard({
         >
           {source.page_number !== null && (
             <div className="mb-1.5">
-              <span
+              <button
+                type="button"
                 data-testid="page-badge"
+                onClick={() => onOpenSource?.(source)}
+                disabled={!onOpenSource}
                 className="px-1.5 py-0.5 text-[10px] font-semibold bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/80 rounded"
               >
                 Page {source.page_number}
-              </span>
+              </button>
             </div>
           )}
           <div

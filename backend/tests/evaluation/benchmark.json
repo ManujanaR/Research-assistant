@@ -1,0 +1,41 @@
+[
+  {
+    "id": "digital-paper-method",
+    "fixture": "sample_text_paper.pdf",
+    "question": "What methodology does the paper use?",
+    "expected_answer_contains": ["methodology"],
+    "expected_chunk_ids": ["digital:method"],
+    "retrieved_chunk_ids": ["digital:method"],
+    "cited_chunk_ids": ["digital:method"],
+    "expected_unsupported": false,
+    "predicted_unsupported": false,
+    "expected_document_hashes": ["digital"],
+    "attributed_document_hashes": ["digital"]
+  },
+  {
+    "id": "scanned-missing-answer",
+    "fixture": "sample_scanned.pdf",
+    "question": "What is the author's shoe size?",
+    "expected_answer_contains": ["does not contain information"],
+    "expected_chunk_ids": [],
+    "retrieved_chunk_ids": [],
+    "cited_chunk_ids": [],
+    "expected_unsupported": true,
+    "predicted_unsupported": true,
+    "expected_document_hashes": [],
+    "attributed_document_hashes": []
+  },
+  {
+    "id": "multi-paper-attribution",
+    "fixture": "sample_text_paper.pdf,sample_scanned.pdf",
+    "question": "Compare the reported methods without mixing the papers.",
+    "expected_answer_contains": ["method"],
+    "expected_chunk_ids": ["digital:method", "scanned:method"],
+    "retrieved_chunk_ids": ["digital:method", "scanned:method"],
+    "cited_chunk_ids": ["digital:method", "scanned:method"],
+    "expected_unsupported": false,
+    "predicted_unsupported": false,
+    "expected_document_hashes": ["digital", "scanned"],
+    "attributed_document_hashes": ["digital", "scanned"]
+  }
+]

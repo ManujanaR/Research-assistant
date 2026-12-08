@@ -130,6 +130,8 @@ export interface ChatPanelProps {
       | MessageWithSources[]
       | ((prev: MessageWithSources[]) => MessageWithSources[])
   ) => void;
+  onOpenSource?: (docHash: string | null | undefined, pageNumber: number) => void;
+  onConversationComplete?: (messages: MessageWithSources[]) => void;
 }
 
 export function ChatPanel({
@@ -140,6 +142,8 @@ export function ChatPanel({
   fileInputRef,
   messages: controlledMessages,
   onMessagesChange,
+  onOpenSource,
+  onConversationComplete,
 }: ChatPanelProps) {
   const effectiveStatus: DocumentStatus =
     documentStatusProp ?? (docHash ? "ready" : "none");
@@ -317,6 +321,9 @@ export function ChatPanel({
     abortControllerRef.current = controller;
 
     try {
+      let completedContent = "";
+      let completedSources: ChatSource[] = [];
+      let completedVerification: AnswerVerification | undefined;
       await streamChat(
         {
           ...(chatScope.length > 1
@@ -328,6 +335,7 @@ export function ChatPanel({
         },
         {
           onToken: (token) => {
+            completedContent += token;
             setMessages((prev) =>
               prev.map((msg) =>
                 msg.id === assistantMsgId
@@ -337,6 +345,7 @@ export function ChatPanel({
             );
           },
           onSources: (sources) => {
+            completedSources = sources;
             setMessages((prev) =>
               prev.map((msg) =>
                 msg.id === assistantMsgId ? { ...msg, sources } : msg
@@ -344,6 +353,7 @@ export function ChatPanel({
             );
           },
           onVerification: (verification) => {
+            completedVerification = verification;
             setMessages((prev) =>
               prev.map((msg) =>
                 msg.id === assistantMsgId ? { ...msg, verification } : msg
@@ -351,6 +361,18 @@ export function ChatPanel({
             );
           },
           onDone: () => {
+            const completedMessages = [
+              ...messages,
+              userMsg,
+              {
+                ...initialAssistantMsg,
+                content: completedContent,
+                sources: completedSources,
+                verification: completedVerification,
+              },
+            ];
+            setMessages(completedMessages);
+            onConversationComplete?.(completedMessages);
             setIsStreaming(false);
             abortControllerRef.current = null;
           },
@@ -470,14 +492,29 @@ export function ChatPanel({
                           <p className="text-text-primary">{claim.claim}</p>
                           <p className="mt-0.5 text-text-secondary">
                             {claim.support.replaceAll("_", " ")}
-                            {claim.sources.length > 0 &&
-                              ` · ${claim.sources
-                                .map((source) =>
-                                  source.page_number === null
-                                    ? source.document_title || "Source"
-                                    : `${source.document_title ? `${source.document_title}, ` : ""}page ${source.page_number}`
-                                )
-                                .join("; ")}`}
+                            {claim.sources.map((source, sourceIndex) =>
+                              source.page_number === null ? (
+                                <span key={sourceIndex}>
+                                  {` · ${source.document_title || "Source"}`}
+                                </span>
+                              ) : (
+                                <button
+                                  key={sourceIndex}
+                                  type="button"
+                                  onClick={() =>
+                                    onOpenSource?.(
+                                      source.doc_hash,
+                                      source.page_number as number
+                                    )
+                                  }
+                                  className="ml-1 underline decoration-dotted underline-offset-2 hover:text-blue-600"
+                                >
+                                  {source.document_title
+                                    ? `${source.document_title}, page ${source.page_number}`
+                                    : `page ${source.page_number}`}
+                                </button>
+                              )
+                            )}
                           </p>
                         </div>
                       ))}
@@ -516,6 +553,11 @@ export function ChatPanel({
                             source={source}
                             index={idx}
                             initiallyExpanded={true}
+                            onOpenSource={(source) => {
+                              if (source.page_number !== null) {
+                                onOpenSource?.(source.doc_hash, source.page_number);
+                              }
+                            }}
                           />
                         ))}
                       </div>

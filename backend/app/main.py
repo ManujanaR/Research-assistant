@@ -7,8 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
+from app.api.conversations import router as conversations_router
 from app.api.credibility import router as credibility_router
 from app.api.export import router as export_router
+from app.api.literature_matrix import router as literature_matrix_router
 from app.api.summary import router as summary_router
 from app.api.upload import router as upload_router
 from app.core.config import get_settings
@@ -47,8 +49,10 @@ app.include_router(auth_router)
 app.include_router(upload_router)
 app.include_router(summary_router)
 app.include_router(chat_router)
+app.include_router(conversations_router)
 app.include_router(credibility_router)
 app.include_router(export_router)
+app.include_router(literature_matrix_router)
 
 
 @app.get("/health")

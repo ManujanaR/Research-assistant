@@ -4,6 +4,8 @@ import {
   ChatMessage,
   ChatSource,
   getSummary,
+  loadConversation,
+  saveConversation,
   streamChat,
   StreamChatHandlers,
   uploadPdf,
@@ -528,6 +530,41 @@ describe("frontend api client", () => {
       const body = JSON.parse(passedBody);
       expect(body.doc_hashes).toEqual(["a".repeat(64), "b".repeat(64)]);
       expect(body.doc_hash).toBeUndefined();
+    });
+  });
+
+  describe("conversation persistence", () => {
+    it("loads and saves a document-scoped conversation", async () => {
+      const conversation = {
+        document_hashes: ["a".repeat(64)],
+        messages: [],
+      };
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          mockResponse({ status: 200, ok: true, json: conversation })
+        )
+        .mockResolvedValueOnce(
+          mockResponse({ status: 200, ok: true, json: conversation })
+        );
+
+      await expect(loadConversation(conversation.document_hashes)).resolves.toEqual(
+        conversation
+      );
+      await expect(
+        saveConversation(conversation.document_hashes, [])
+      ).resolves.toEqual(conversation);
+
+      expect(global.fetch).toHaveBeenNthCalledWith(
+        1,
+        expect.stringContaining("/api/conversations/load"),
+        expect.objectContaining({ method: "POST", credentials: "include" })
+      );
+      expect(global.fetch).toHaveBeenNthCalledWith(
+        2,
+        expect.stringContaining("/api/conversations"),
+        expect.objectContaining({ method: "PUT", credentials: "include" })
+      );
     });
   });
 
