@@ -11,7 +11,7 @@ import docx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.export import _verify_export_sources, export_report
+from app.api.export import _paper_title, _verify_export_sources, export_report
 from app.core.config import get_settings
 from app.core.dependencies import get_paper_text_store, get_summary_cache
 from app.main import app
@@ -48,6 +48,12 @@ from tests.test_summarizer import VALID_SUMMARY_DICT
 
 VALID_HASH = hashlib.sha256(b"commit export test paper bytes").hexdigest()
 UNKNOWN_HASH = "0123456789abcdef" * 4
+
+
+def test_paper_title_ignores_non_string_metadata() -> None:
+    assert _paper_title(MagicMock(), {"title": "Summary title"}, "fallback") == (
+        "Summary title"
+    )
 
 
 @pytest.fixture

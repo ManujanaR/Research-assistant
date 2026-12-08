@@ -34,6 +34,17 @@ DOCX_MEDIA_TYPE = (
 UNKNOWN_DOC_DETAIL = "Document not found. Upload the PDF first."
 
 
+def _paper_title(metadata: object, header: object, fallback: str) -> str:
+    metadata_title = getattr(metadata, "title", None)
+    if isinstance(metadata_title, str) and metadata_title.strip():
+        return metadata_title.strip()
+    if isinstance(header, dict):
+        header_title = header.get("title")
+        if isinstance(header_title, str) and header_title.strip():
+            return header_title.strip()
+    return fallback
+
+
 def _verify_export_sources(
     messages: list[ExportMessage], valid_pages: set[int] | dict[str, set[int]]
 ) -> list[ExportMessage]:
@@ -149,9 +160,7 @@ async def export_report(
         matrix_rows.append(
             LiteratureMatrixRow(
                 doc_hash=doc_hash,
-                title=(metadata.title if metadata and metadata.title else None)
-                or header.get("title")
-                or doc_hash[:8],
+                title=_paper_title(metadata, header, doc_hash[:8]),
                 problem=str(
                     summary.get("problem_statement") or "Not stated in the paper."
                 ),
@@ -189,11 +198,7 @@ async def export_report(
             summary = summaries[doc_hash]
             metadata = metadata_by_hash[doc_hash]
             header = summary.get("header", {}) if isinstance(summary, dict) else {}
-            title = (
-                (metadata.title if metadata and metadata.title else None)
-                or header.get("title")
-                or doc_hash[:8]
-            )
+            title = _paper_title(metadata, header, doc_hash[:8])
             papers.append(
                 {
                     "doc_hash": doc_hash,
