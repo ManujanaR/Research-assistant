@@ -17,7 +17,7 @@ def record_owner(
 ) -> DocumentOwnership:
     """Record the owner of a document if not already recorded.
 
-    If a document was already uploaded by a user, ownership remains with the first owner.
+    Identical uploads share storage while each uploading account gets its own access row.
     Supports either (doc_hash, user_id, db=None) or (db, doc_hash, user_id).
     """
     if isinstance(doc_hash, Session):

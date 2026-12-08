@@ -445,6 +445,20 @@ export async function listDocuments(): Promise<UploadResponse[]> {
   return (await response.json()) as UploadResponse[];
 }
 
+export async function getDocumentPdf(docHash: string, signal?: AbortSignal): Promise<Blob> {
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}/api/documents/${encodeURIComponent(docHash)}/pdf`, {
+      credentials: "include", cache: "no-store", signal,
+    });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new ApiError(0, err instanceof Error ? err.message : "Could not load the PDF.");
+  }
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.blob();
+}
+
 export async function getSummary(
   docHash: string,
   signal?: AbortSignal

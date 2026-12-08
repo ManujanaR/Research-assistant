@@ -45,10 +45,14 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 
 ### Workspace usage
 
-- Upload 1–5 papers. Click a paper name to view its PDF and individual summary.
+- Upload 1–5 papers. Click a paper name for its individual summary; use **View PDF** beside any paper or the viewer's **Paper to view** selector to read each original.
 - Check the papers that chat and export should use; unrelated papers may remain unchecked in the same workspace.
 - Use **Reader** mode for explanation, summary, and comparison, or **Author** mode for grounded critique and improvement suggestions.
 - Export the selected scope and relevant conversation as an editable Word report. Signed-in workspaces autosave and can be restored from **History** after reopening the app.
+- Original PDFs are saved privately on the backend, so viewing also works after logout/login, browser closure, or restoring History. Identical uploads share one stored copy, while every uploading account has its own access permissions. Removing a paper from a workspace or deleting History keeps the library and other accounts' access intact.
+- Papers uploaded before original-PDF storage was introduced need one re-upload of the **same PDF** to restore viewing; their summaries and chats remain usable. Missing originals show a clear message, and transient failures offer **Retry PDF**.
+
+Set backend `PDF_STORAGE_DIR` (default `backend/data/pdfs`) to durable private storage and include it with the database/index in backups. On the current EC2 deployment, the backend-relative directory survives pulls and service restarts; container or replacement-server deployments need a persistent volume. Do not configure a public web-server alias for this directory. PDFs are served through an authenticated, ownership-checked endpoint with `Cache-Control: private, no-store`; they are not placed in the PWA offline cache. The browser holds only the currently viewed PDF blob and releases it on switching, closing, or logout.
 
 ---
 

@@ -47,6 +47,11 @@ import {
   SummaryResponse,
   getDocumentCredibility,
   CredibilityResponse,
+  getDocumentPdf,
+  listDocuments,
+  listWorkspaces,
+  getWorkspace,
+  updateWorkspace,
 } from "@/lib/api";
 
 vi.mock("@/lib/api", async () => {
@@ -65,6 +70,11 @@ vi.mock("@/lib/api", async () => {
     signOut: vi.fn(),
     exportReport: vi.fn(),
     getDocumentCredibility: vi.fn(),
+    getDocumentPdf: vi.fn(),
+    listDocuments: vi.fn(),
+    listWorkspaces: vi.fn(),
+    getWorkspace: vi.fn(),
+    updateWorkspace: vi.fn(),
   };
 });
 
@@ -1433,6 +1443,49 @@ describe("Frontend UI Components", () => {
     beforeEach(() => {
       vi.mocked(uploadPdf).mockResolvedValue(mockUploadResult);
       vi.mocked(getSummary).mockResolvedValue(mockSummary);
+    });
+
+    it("restores History without local files and views every original PDF", async () => {
+      const papers = Array.from({ length: 5 }, (_, index) => ({
+        ...mockUploadResult, doc_hash: String(index + 1).repeat(64), filename: `restored-${index + 1}.pdf`,
+      }));
+      const workspace = {
+        id: "history-five", name: "Five paper review", document_hashes: papers.map(p => p.doc_hash),
+        selected_document_hashes: papers.map(p => p.doc_hash), active_document_hash: papers[0].doc_hash,
+        paper_titles: papers.map(p => p.filename), updated_at: "2026-12-09T00:00:00Z",
+        messages: [{ id: "saved-citation", role: "assistant" as const, content: "Evidence from the second paper.", sources: [{ doc_hash: papers[1].doc_hash, page_number: 7, snippet: "A saved passage from page seven." }], scope_document_hashes: papers.map(p => p.doc_hash) }], persona: "reader" as const,
+      };
+      vi.mocked(listDocuments).mockResolvedValue(papers);
+      vi.mocked(listWorkspaces).mockResolvedValue([workspace]);
+      vi.mocked(getWorkspace).mockResolvedValue(workspace);
+      vi.mocked(updateWorkspace).mockResolvedValue(workspace);
+      vi.mocked(getDocumentPdf).mockResolvedValue(new Blob(["%PDF-1.4"], { type: "application/pdf" }));
+      URL.createObjectURL = vi.fn(() => "blob:restored-original");
+      URL.revokeObjectURL = vi.fn();
+
+      render(<Home />);
+      await screen.findByTestId("desktop-workspace");
+      fireEvent.click(screen.getByRole("button", { name: "Research history" }));
+      fireEvent.click(await screen.findByText("Five paper review"));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Research history" })).toBeNull());
+      const sources = within(screen.getByTestId("desktop-source-panel"));
+      for (const paper of papers) {
+        fireEvent.click(sources.getByRole("button", { name: `View PDF: ${paper.filename}` }));
+        await screen.findByLabelText("PDF Document Preview");
+        await waitFor(() => expect(getDocumentPdf).toHaveBeenLastCalledWith(paper.doc_hash, expect.any(AbortSignal)));
+        expect(within(screen.getByRole("dialog", { name: "Original PDF Document" })).getByRole("heading", { name: paper.filename })).toBeDefined();
+        fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      }
+      expect(uploadPdf).not.toHaveBeenCalled();
+      expect(URL.revokeObjectURL).toHaveBeenCalledTimes(5);
+      const chat = within(screen.getByTestId("desktop-chat-panel"));
+      fireEvent.click(chat.getByRole("button", { name: "Sources (1)" }));
+      fireEvent.click(chat.getByRole("button", { name: "Page 7" }));
+      await waitFor(() => expect(screen.getByLabelText("PDF Document Preview").getAttribute("data")).toBe("blob:restored-original#page=7"));
+      expect(getDocumentPdf).toHaveBeenLastCalledWith(papers[1].doc_hash, expect.any(AbortSignal));
+      fireEvent.change(screen.getByLabelText("Paper to view"), { target: { value: papers[2].doc_hash } });
+      await waitFor(() => expect(screen.getByLabelText("PDF Document Preview").getAttribute("data")).toBe("blob:restored-original"));
+      expect(getDocumentPdf).toHaveBeenLastCalledWith(papers[2].doc_hash, expect.any(AbortSignal));
     });
 
     it("ignores a stale summary after switching papers", async () => {
@@ -2959,7 +3012,7 @@ describe("Frontend UI Components", () => {
       // Privacy statement
       expect(
         screen.getByText(
-          "The PDF is shown from memory in your browser. The server keeps only the extracted text and index, as before."
+          "Your original PDF is stored privately and loaded through your signed-in account."
         )
       ).toBeDefined();
     });

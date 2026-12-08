@@ -11,6 +11,7 @@ from app.api.conversations import router as conversations_router
 from app.api.credibility import router as credibility_router
 from app.api.export import router as export_router
 from app.api.literature_matrix import router as literature_matrix_router
+from app.api.pdf import router as pdf_router
 from app.api.summary import router as summary_router
 from app.api.upload import router as upload_router
 from app.api.workspaces import router as workspaces_router
@@ -48,6 +49,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(upload_router)
+app.include_router(pdf_router)
 app.include_router(summary_router)
 app.include_router(chat_router)
 app.include_router(conversations_router)

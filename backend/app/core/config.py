@@ -71,6 +71,7 @@ class Settings(BaseSettings):
         default=".cache/literature_matrix", alias="MATRIX_CACHE_DIR"
     )
     chroma_dir: str = Field(default=".chroma", alias="CHROMA_DIR")
+    pdf_storage_dir: str = Field(default="data/pdfs", alias="PDF_STORAGE_DIR")
     ocr_enabled: bool = Field(default=True, alias="OCR_ENABLED")
     ocr_timeout_seconds: int = Field(default=120, gt=0, alias="OCR_TIMEOUT_SECONDS")
     agent_timeout_seconds: int = Field(default=30, gt=0, alias="AGENT_TIMEOUT_SECONDS")
@@ -91,6 +92,7 @@ class Settings(BaseSettings):
         self.credibility_cache_dir = _resolve_backend_path(self.credibility_cache_dir)
         self.matrix_cache_dir = _resolve_backend_path(self.matrix_cache_dir)
         self.chroma_dir = _resolve_backend_path(self.chroma_dir)
+        self.pdf_storage_dir = _resolve_backend_path(self.pdf_storage_dir)
         self.database_url = _resolve_database_url(self.database_url)
         logger.info("Resolved SUMMARY_CACHE_DIR: %s", self.summary_cache_dir)
         logger.info("Resolved CHROMA_DIR: %s", self.chroma_dir)

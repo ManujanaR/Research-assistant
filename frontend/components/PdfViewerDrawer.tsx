@@ -3,11 +3,15 @@
 import React, { useEffect, useRef, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, ExternalLink, FileText, AlertCircle } from "lucide-react";
+import { getDocumentPdf, UploadResponse } from "@/lib/api";
 
 export interface PdfViewerDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  blobUrl: string | null;
+  blobUrl?: string | null;
+  docHash?: string | null;
+  documents?: UploadResponse[];
+  onSelectDocument?: (docHash: string) => void;
   triggerRef?: React.RefObject<HTMLButtonElement | null>;
   filename?: string | null;
   pageNumber?: number | null;
@@ -16,7 +20,10 @@ export interface PdfViewerDrawerProps {
 export function PdfViewerDrawer({
   isOpen,
   onClose,
-  blobUrl,
+  blobUrl: suppliedBlobUrl = null,
+  docHash,
+  documents = [],
+  onSelectDocument,
   triggerRef,
   filename,
   pageNumber,
@@ -25,6 +32,32 @@ export function PdfViewerDrawer({
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const triggerElementRef = useRef<HTMLElement | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [source, setSource] = useState<{ hash: string; url: string } | null>(null);
+  const [loadError, setLoadError] = useState<{ hash: string; message: string } | null>(null);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    if (!isOpen || !docHash) return;
+    const controller = new AbortController();
+    let url: string | null = null;
+    setSource(null);
+    setLoadError(null);
+    void getDocumentPdf(docHash, controller.signal).then((blob) => {
+      if (controller.signal.aborted) return;
+      url = URL.createObjectURL(blob);
+      setSource({ hash: docHash, url });
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) setLoadError({
+        hash: docHash,
+        message: error instanceof Error ? error.message : "Could not load the PDF. Please try again.",
+      });
+    });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+      setSource(null);
+    };
+  }, [docHash, isOpen, retry]);
 
   useEffect(() => {
     setMounted(true);
@@ -101,6 +134,8 @@ export function PdfViewerDrawer({
     return null;
   }
 
+  const blobUrl = docHash ? (source?.hash === docHash ? source.url : null) : suppliedBlobUrl;
+  const error = loadError && loadError.hash === docHash ? loadError.message : null;
   const viewerUrl = blobUrl
     ? `${blobUrl.split("#", 1)[0]}${pageNumber ? `#page=${pageNumber}` : ""}`
     : "";
@@ -141,7 +176,7 @@ export function PdfViewerDrawer({
                 </h2>
               </div>
               <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
-                The PDF is shown from memory in your browser. The server keeps only the extracted text and index, as before.
+                Your original PDF is stored privately and loaded through your signed-in account.
               </p>
             </div>
           </div>
@@ -172,9 +207,32 @@ export function PdfViewerDrawer({
           </div>
         </div>
 
+        {documents.length > 1 && (
+          <label className="block px-5 py-3 text-xs border-b border-border-subtle">
+            Paper to view
+            <select
+              value={docHash ?? ""}
+              onChange={(event) => onSelectDocument?.(event.target.value)}
+              className="mt-1 w-full min-w-0 rounded-lg border border-border-subtle bg-surface-panel p-2 text-text-primary"
+            >
+              {documents.map((document) => <option key={document.doc_hash} value={document.doc_hash}>{document.filename}</option>)}
+            </select>
+          </label>
+        )}
+
         {/* PDF Object Embed with Fallback */}
         <div className="flex-1 w-full h-full min-h-0 bg-slate-100 dark:bg-slate-900/60 p-2 sm:p-3 overflow-hidden flex flex-col">
-          <object
+          {error ? (
+            <div role="alert" className="m-auto max-w-sm p-5 text-center space-y-3">
+              <p>{error}</p>
+              <button type="button" onClick={() => setRetry((value) => value + 1)} className="rounded-lg border border-border-subtle px-4 py-2 text-sm">Retry PDF</button>
+            </div>
+          ) : !blobUrl ? (
+            <p role="status" className="m-auto p-5 text-center text-sm">
+              {docHash ? "Loading original PDF…" : "Original PDF unavailable. Upload the same PDF again to restore viewing."}
+            </p>
+          ) : <object
+            key={docHash ?? blobUrl}
             data={viewerUrl}
             type="application/pdf"
             aria-label="PDF Document Preview"
@@ -210,7 +268,7 @@ export function PdfViewerDrawer({
                 <span className="text-xs text-text-muted">No document URL available</span>
               )}
             </div>
-          </object>
+          </object>}
         </div>
       </div>
     </div>

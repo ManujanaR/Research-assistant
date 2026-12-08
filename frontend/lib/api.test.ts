@@ -4,6 +4,7 @@ import {
   ChatMessage,
   ChatSource,
   getSummary,
+  getDocumentPdf,
   loadConversation,
   saveConversation,
   streamChat,
@@ -55,6 +56,22 @@ describe("frontend api client", () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
+  });
+
+  it("fetches originals with credentials, no persistent caching, and cancellation", async () => {
+    const blob = new Blob(["%PDF-1.4"], { type: "application/pdf" });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, blob: async () => blob });
+    global.fetch = fetchMock;
+    const controller = new AbortController();
+    expect(await getDocumentPdf("paper/hash", controller.signal)).toBe(blob);
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/documents/paper%2Fhash/pdf"), {
+      credentials: "include", cache: "no-store", signal: controller.signal,
+    });
+  });
+
+  it("preserves missing-original messages from the PDF endpoint", async () => {
+    global.fetch = vi.fn().mockResolvedValue(mockResponse({ status: 404, ok: false, json: { detail: "Upload the same PDF again." } }));
+    await expect(getDocumentPdf("paper")).rejects.toThrow("Upload the same PDF again.");
   });
 
   describe("uploadPdf", () => {

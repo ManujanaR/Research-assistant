@@ -15,6 +15,7 @@ env/
 # Vector database and temporary data
 .chroma/
 .cache/
+backend/data/pdfs/
 temp/
 tmp/
 

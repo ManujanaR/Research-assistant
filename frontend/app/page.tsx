@@ -162,11 +162,8 @@ export default function Home() {
 
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const helpButtonRef = useRef<HTMLButtonElement | null>(null);
-  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [isPdfViewerOpen, setIsPdfViewerOpen] = useState(false);
   const [pdfPageNumber, setPdfPageNumber] = useState<number | null>(null);
-  const currentBlobUrlRef = useRef<string | null>(null);
-  const blobUrlsByDocRef = useRef<Record<string, string>>({});
   const viewPdfButtonRef = useRef<HTMLButtonElement | null>(null);
 
   // Desktop summary panel adjustable width (default 380px, min 280px, max 700px)
@@ -235,38 +232,6 @@ export default function Home() {
     };
   }, []);
 
-  // Hydration & memory rule: capture file selection in onChange/drop, store blob URL in state,
-  // and revoke previous blob URL safely when a new file is uploaded or session resets.
-  useEffect(() => {
-    const handleFileChange = (e: Event) => {
-      const target = e.target as HTMLInputElement | null;
-      if (target && target.type === "file" && target.files && target.files.length > 0) {
-        const file = target.files[0];
-        if (file && file.type === "application/pdf") {
-          const url = URL.createObjectURL(file);
-          currentBlobUrlRef.current = url;
-          setPdfBlobUrl(url);
-        }
-      }
-    };
-
-    const handleFileDrop = (e: DragEvent) => {
-      const files = e.dataTransfer?.files;
-      if (files && files.length > 0 && files[0].type === "application/pdf") {
-        const url = URL.createObjectURL(files[0]);
-        currentBlobUrlRef.current = url;
-        setPdfBlobUrl(url);
-      }
-    };
-
-    document.addEventListener("change", handleFileChange, true);
-    document.addEventListener("drop", handleFileDrop, true);
-    return () => {
-      document.removeEventListener("change", handleFileChange, true);
-      document.removeEventListener("drop", handleFileDrop, true);
-    };
-  }, []);
-
   const handleUploaded = async (result: UploadResponse) => {
     if (workspaceAutosaveSuppressedRef.current) {
       workspaceIdRef.current = null;
@@ -281,9 +246,7 @@ export default function Home() {
       const existing = prev.find((document) => document.doc_hash === result.doc_hash);
       return existing ? prev : [...prev, result].slice(0, 5);
     });
-    if (currentBlobUrlRef.current) {
-      blobUrlsByDocRef.current[result.doc_hash] = currentBlobUrlRef.current;
-    }
+    setPdfPageNumber(null);
     setSelectedDocHashes((prev) =>
       prev.length ? prev : [result.doc_hash]
     );
@@ -324,10 +287,7 @@ export default function Home() {
     summaryAbortControllerRef.current?.abort();
     summaryAbortControllerRef.current = null;
     setIsIndexing(false);
-    Object.values(blobUrlsByDocRef.current).forEach((url) => URL.revokeObjectURL(url));
-    blobUrlsByDocRef.current = {};
-    currentBlobUrlRef.current = null;
-    setPdfBlobUrl(null);
+    setPdfPageNumber(null);
     setIsPdfViewerOpen(false);
     setUploadResult(null);
     setDocuments([]);
@@ -344,6 +304,9 @@ export default function Home() {
   };
 
   const handleRestoreWorkspace = async (workspace: WorkspaceResponse) => {
+    summaryAbortControllerRef.current?.abort();
+    setIsPdfViewerOpen(false);
+    setPdfPageNumber(null);
     const library = await listDocuments();
     const restoredDocuments = library.filter((document) =>
       workspace.document_hashes.includes(document.doc_hash)
@@ -359,6 +322,10 @@ export default function Home() {
     setDocuments(restoredDocuments);
     setSelectedDocHashes(workspace.selected_document_hashes);
     setUploadResult(activeDocument);
+    setSummary(null);
+    setSummariesByDoc({});
+    setSummaryError(null);
+    setIsSummaryLoading(true);
     activeUploadHashRef.current = activeDocument.doc_hash;
     setChatMessagesByDoc({
       [key]: workspace.messages.map((message) => ({
@@ -373,19 +340,25 @@ export default function Home() {
     setPersonaMode(workspace.persona);
     workspaceIdRef.current = workspace.id;
     workspaceAutosaveSuppressedRef.current = false;
-    const restoredSummary = await getSummary(activeDocument.doc_hash);
-    setSummary(restoredSummary);
-    setSummariesByDoc({ [activeDocument.doc_hash]: restoredSummary });
+    try {
+      const restoredSummary = await getSummary(activeDocument.doc_hash);
+      setSummariesByDoc((previous) => ({ ...previous, [activeDocument.doc_hash]: restoredSummary }));
+      if (activeUploadHashRef.current === activeDocument.doc_hash) setSummary(restoredSummary);
+    } catch (error) {
+      if (activeUploadHashRef.current === activeDocument.doc_hash) {
+        setSummaryError(error instanceof Error ? error.message : "Could not load the paper summary.");
+      }
+    } finally {
+      if (activeUploadHashRef.current === activeDocument.doc_hash) setIsSummaryLoading(false);
+    }
   };
 
-  const handleSelectDocument = async (docHash: string) => {
+  const handleSelectDocument = async (docHash: string, pageNumber: number | null = null) => {
     const document = documents.find((item) => item.doc_hash === docHash);
     if (!document) return;
     activeUploadHashRef.current = docHash;
     setUploadResult(document);
-    const blobUrl = blobUrlsByDocRef.current[docHash] ?? null;
-    currentBlobUrlRef.current = blobUrl;
-    setPdfBlobUrl(blobUrl);
+    setPdfPageNumber(pageNumber);
     const cachedSummary = summariesByDoc[docHash] ?? null;
     setSummary(cachedSummary);
     setSummaryError(null);
@@ -411,12 +384,16 @@ export default function Home() {
     docHash: string | null | undefined,
     pageNumber: number
   ) => {
-    const target =
-      documents.find((document) => document.doc_hash === docHash) ?? uploadResult;
+    const target = docHash
+      ? documents.find((document) => document.doc_hash === docHash)
+      : uploadResult;
     if (!target) return;
-    if (target.doc_hash !== uploadResult?.doc_hash) void handleSelectDocument(target.doc_hash);
-    setPdfBlobUrl(blobUrlsByDocRef.current[target.doc_hash] ?? null);
-    setPdfPageNumber(pageNumber);
+    void handleSelectDocument(target.doc_hash, pageNumber);
+    setIsPdfViewerOpen(true);
+  };
+
+  const handleViewPdf = (docHash: string) => {
+    void handleSelectDocument(docHash);
     setIsPdfViewerOpen(true);
   };
 
@@ -441,9 +418,6 @@ export default function Home() {
       delete next[docHash];
       return next;
     });
-    const blobUrl = blobUrlsByDocRef.current[docHash];
-    if (blobUrl) URL.revokeObjectURL(blobUrl);
-    delete blobUrlsByDocRef.current[docHash];
 
     if (uploadResult?.doc_hash === docHash) {
       summaryAbortControllerRef.current?.abort();
@@ -452,11 +426,8 @@ export default function Home() {
       activeUploadHashRef.current = nextDocument?.doc_hash ?? "";
       setUploadResult(nextDocument);
       setSummary(nextDocument ? summariesByDoc[nextDocument.doc_hash] ?? null : null);
-      const nextBlobUrl = nextDocument
-        ? blobUrlsByDocRef.current[nextDocument.doc_hash] ?? null
-        : null;
-      currentBlobUrlRef.current = nextBlobUrl;
-      setPdfBlobUrl(nextBlobUrl);
+      setPdfPageNumber(null);
+      if (!nextDocument) setIsPdfViewerOpen(false);
     }
   };
 
@@ -525,7 +496,9 @@ export default function Home() {
         <PdfViewerDrawer
         isOpen={isPdfViewerOpen}
         onClose={() => setIsPdfViewerOpen(false)}
-        blobUrl={pdfBlobUrl}
+        docHash={uploadResult?.doc_hash}
+        documents={documents}
+        onSelectDocument={handleViewPdf}
         filename={uploadResult?.filename}
         pageNumber={pdfPageNumber}
         triggerRef={viewPdfButtonRef}
@@ -574,7 +547,7 @@ export default function Home() {
         ref={viewPdfButtonRef}
         hasDocument={Boolean(uploadResult)}
         isOpen={isPdfViewerOpen}
-        onClick={() => setIsPdfViewerOpen((prev) => !prev)}
+        onClick={() => { setPdfPageNumber(null); setIsPdfViewerOpen((prev) => !prev); }}
       />
 
       <HelpButton
@@ -607,6 +580,7 @@ export default function Home() {
             documents={documents}
             selectedDocHashes={chatScope}
             onSelectDocument={handleSelectDocument}
+            onViewDocument={handleViewPdf}
             onToggleDocument={handleToggleDocument}
             onAddPaper={handleAddPaper}
             onRemoveDocument={handleRemoveDocument}
@@ -673,6 +647,7 @@ export default function Home() {
               documents={documents}
               selectedDocHashes={chatScope}
               onSelectDocument={handleSelectDocument}
+              onViewDocument={handleViewPdf}
               onToggleDocument={handleToggleDocument}
               onAddPaper={handleAddPaper}
               onRemoveDocument={handleRemoveDocument}
@@ -750,7 +725,9 @@ export default function Home() {
       <PdfViewerDrawer
         isOpen={isPdfViewerOpen}
         onClose={() => setIsPdfViewerOpen(false)}
-        blobUrl={pdfBlobUrl}
+        docHash={uploadResult?.doc_hash}
+        documents={documents}
+        onSelectDocument={handleViewPdf}
         filename={uploadResult?.filename}
         pageNumber={pdfPageNumber}
         triggerRef={viewPdfButtonRef}

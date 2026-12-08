@@ -1,6 +1,7 @@
 """Pytest fixtures for authenticated backend API tests."""
 
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,6 +14,17 @@ from app.db.session import Base, get_db
 from app.main import app
 from app.services.ownership_service import record_owner
 from app.services.rate_limiter import login_rate_limiter
+
+
+@pytest.fixture(autouse=True)
+def isolated_pdf_storage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Generator[None, None, None]:
+    """Tests must never persist uploaded originals in the application's real storage."""
+    monkeypatch.setenv("PDF_STORAGE_DIR", str(tmp_path / "pdfs"))
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 class AuthenticatedTestClient(TestClient):

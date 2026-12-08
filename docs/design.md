@@ -263,7 +263,8 @@ Errors appear inline above the button, with an icon and text. Colour is not the 
 - **ViewPdfButton:** Sits in the top bar actions area, between the Export and Help controls. It appears only when a document is active, and is hidden after “Upload another paper”. Below lg, it shows as an icon only, with `aria-label="View PDF"` and a title tooltip.
 - **PdfViewerDrawer:** A dialog with `role="dialog"`, `aria-modal="true"`, and `aria-label="Original PDF Document"`. Below lg it is a full-height modal. From lg upward it is a right-hand half-screen drawer (`lg:w-1/2`).
 - **Embedding:** The PDF is embedded with `<object data={blobUrl} type="application/pdf">`.
-- **Privacy statement:** Shown in the drawer header area as small text: “The PDF is shown from memory in your browser. The server keeps only the extracted text and index, as before.”
+- **Persistence and privacy:** Accepted originals are stored by hash in private `PDF_STORAGE_DIR`. `/api/documents/{hash}/pdf` requires a signed-in account with a matching ownership row, returns private/no-store PDF responses, and supports range requests. Identical uploads share bytes, not account permissions or chats. The drawer fetches by active hash with credentials and revokes its object URL on switch/close/logout.
+- **Multi-paper viewing:** Each source row has View PDF, and the drawer offers a selector for all workspace papers independent of chat checkboxes. Changing paper resets the page; citation navigation opens the cited document/page. Loading, retry, and missing-original states are explicit. Old originals cannot be reconstructed from extracted text and need a matching re-upload.
 - **Fallback:** If inline rendering fails or the browser doesn’t support it, show “Your browser can’t show this PDF inline.” with an “Open in new tab” link.
 - **Dismissal:** Escape, the close button, or a backdrop click. Focus returns to the View PDF button.
 

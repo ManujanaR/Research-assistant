@@ -82,6 +82,7 @@ Backend (`backend/.env`):
 - `AUTH_SECRET_KEY` (required in production)
 - `AUTH_TOKEN_TTL_MINUTES` (default 60)
 - `DATABASE_URL` (default `sqlite:///./data/app.db`)
+- `PDF_STORAGE_DIR` (default `data/pdfs`, backend-relative): private durable original PDFs for History restoration; never serve this directory publicly.
 
 Frontend (`frontend/.env.local`):
 - `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000`)
@@ -146,7 +147,7 @@ Credibility and reporting signals:
 
 - Do not send the paper to any service other than the configured LLM provider.
 - Do not transmit document body text, extracted chunks, chat history, or user IDs to external verification services (such as OpenAlex or other registries). Only Title or DOI string may be queried.
-- Do not store uploaded PDFs permanently unless a feature needs them. Keep them in a temp directory and clean up.
+- History PDF viewing requires retaining validated original PDFs privately in `PDF_STORAGE_DIR`. Store one copy per SHA-256 hash, require a separate ownership row for every accessing account, and never expose the storage directory publicly. Workspace deletion/removal must not remove another account's file or access. Keep parser/OCR temporary files temporary and clean them up.
 - Do not expose API keys to the frontend. All LLM calls happen in the backend.
 - Do not rewrite working code for style alone.
 - Authentication is in scope: email and password sign-in with JWT in an HttpOnly cookie. Users are stored in SQLite. Every document, summary, and chat is scoped to the user who uploaded it.

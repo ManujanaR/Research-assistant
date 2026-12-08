@@ -30,6 +30,7 @@ from app.services.pdf_parser import (
     PdfParseError,
     parse_pdf,
 )
+from app.services.pdf_storage import store_pdf
 from app.services.qa import (
     EmbedFn,
     get_chroma_collection_name,
@@ -103,6 +104,9 @@ async def upload_document(
                 "Reusing existing storage for doc_hash=%s; skipping parse and embed",
                 doc_hash,
             )
+            # Re-uploading also restores originals missing from older indexed papers.
+            await store_pdf(doc_hash, file_bytes)
+            await file.close()
             # Create an ownership row for the uploading account only
             record_owner(doc_hash, current_user.id, db=db)
 
@@ -221,7 +225,8 @@ async def upload_document(
                 detail=f"The AI provider returned an error (status {exc.status_code}). Check MODEL_NAME and EMBEDDING_MODEL in backend/.env.",
             ) from exc
 
-        # Record document ownership (first uploader remains recorded owner)
+        await store_pdf(doc_hash, file_bytes)
+        # Each uploading account gets its own access row for this shared original.
         record_owner(doc_hash, current_user.id, db=db)
 
         # Trigger non-blocking credibility evaluation in background task

@@ -26,6 +26,7 @@ export interface SourcePanelProps {
   documents?: UploadResponse[];
   selectedDocHashes?: string[];
   onSelectDocument?: (docHash: string) => void;
+  onViewDocument?: (docHash: string) => void;
   onToggleDocument?: (docHash: string) => void;
   onAddPaper?: () => void;
   onRemoveDocument?: (docHash: string) => void;
@@ -45,6 +46,7 @@ export function SourcePanel({
   documents = [],
   selectedDocHashes = [],
   onSelectDocument,
+  onViewDocument,
   onToggleDocument,
   onAddPaper,
   onRemoveDocument,
@@ -80,7 +82,7 @@ export function SourcePanel({
               <span className="text-text-muted">{documents.length} / 5</span>
             </div>
             <p className="text-[11px] leading-relaxed text-text-muted">
-              Check papers to include in chat and export. Click a paper name to view it.
+              Check papers for chat and export. Click a name for its summary, or View PDF for the original.
             </p>
             {documents.map((document) => (
               <div
@@ -104,6 +106,14 @@ export function SourcePanel({
                   title={document.filename}
                 >
                   {document.filename}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onViewDocument?.(document.doc_hash)}
+                  aria-label={`View PDF: ${document.filename}`}
+                  className="shrink-0 text-[11px] text-blue-600 dark:text-accent-blue hover:underline"
+                >
+                  View PDF
                 </button>
                 <button
                   type="button"

@@ -28,6 +28,7 @@ from app.models.user import User
 from app.services.auth_service import hash_password
 from app.services.cache import SummaryCache
 from app.services.ownership_service import is_owner
+from app.services.pdf_storage import pdf_path
 from app.services.rate_limiter import login_rate_limiter
 from app.services.token_service import create_access_token
 
@@ -300,6 +301,8 @@ def test_duplicate_upload_deduplication_and_isolation(
     assert upload_resp_a.status_code == 200
     data_a = upload_resp_a.json()
     doc_hash = data_a["doc_hash"]
+    assert pdf_path(doc_hash).read_bytes() == pdf_bytes
+    assert client.get(f"/api/documents/{doc_hash}/pdf").content == pdf_bytes
 
     # Verify response shape
     expected_keys = {
@@ -339,6 +342,8 @@ def test_duplicate_upload_deduplication_and_isolation(
     # -------------------------------------------------------------------------
     # 2. User B uploads identical bytes
     # -------------------------------------------------------------------------
+    # Simulate a legacy index with no original; B's identical re-upload repairs it.
+    pdf_path(doc_hash).unlink()
     client.cookies.set("auth_token", create_access_token(user_id=user_b.id))
     upload_resp_b = client.post(
         "/api/upload",
@@ -346,6 +351,8 @@ def test_duplicate_upload_deduplication_and_isolation(
     )
     assert upload_resp_b.status_code == 200
     data_b = upload_resp_b.json()
+    assert pdf_path(doc_hash).read_bytes() == pdf_bytes
+    assert client.get(f"/api/documents/{doc_hash}/pdf").content == pdf_bytes
 
     # The response shape matches a new upload
     assert set(data_b.keys()) == expected_keys

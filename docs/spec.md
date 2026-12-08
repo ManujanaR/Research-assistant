@@ -37,8 +37,9 @@ Authentication and per-user document ownership are in scope; see section 9.
      - Error Message: `"The uploaded PDF contains no extractable text. Scanned documents or image-only PDFs are not supported."`
 - **File Lifecycle & Cleanup**:
   - The SHA-256 hash of the uploaded file bytes is computed immediately upon receipt before saving or parsing.
-  - The uploaded PDF is written to a temporary location (`tempfile`) solely for PyMuPDF text and page extraction and vector indexing.
-  - The raw PDF file is deleted immediately after extraction and vector indexing are complete. The computed SHA-256 hash is retained for session caching. No permanent PDF storage is maintained.
+  - Parser/OCR intermediate files are temporary and cleaned up. Accepted original PDF bytes are retained atomically by hash in private `PDF_STORAGE_DIR` so History can restore the original viewer across browser sessions.
+  - Identical uploads share one stored original, with separate ownership rows for every uploading account. `/api/documents/{doc_hash}/pdf` authenticates and checks account access before returning PDF bytes, supports byte ranges, and uses private/no-store caching. Storage is never mounted as a public static directory.
+  - Workspace removal/deletion does not delete the shared original or revoke other accounts' access. Pre-existing indexes without originals require a matching re-upload; text/index data cannot reconstruct the original PDF.
 
 ---
 
