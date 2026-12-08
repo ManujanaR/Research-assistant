@@ -1,9 +1,9 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HistoryButton } from "./HistoryButton";
-import { getWorkspace, listWorkspaces } from "@/lib/api";
+import { deleteWorkspace, getWorkspace, listWorkspaces } from "@/lib/api";
 
 vi.mock("@/lib/api", () => ({
   listWorkspaces: vi.fn(),
@@ -13,6 +13,8 @@ vi.mock("@/lib/api", () => ({
 }));
 
 describe("HistoryButton", () => {
+  afterEach(cleanup);
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(listWorkspaces).mockResolvedValue([
@@ -51,5 +53,19 @@ describe("HistoryButton", () => {
     fireEvent.click(screen.getByText("Thesis Review"));
 
     await waitFor(() => expect(onRestore).toHaveBeenCalledWith(workspace));
+  });
+
+  it("reports a deleted workspace so active autosave can be suppressed", async () => {
+    vi.mocked(deleteWorkspace).mockResolvedValue(undefined);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const onDelete = vi.fn();
+    render(<HistoryButton onRestore={vi.fn()} onDelete={onDelete} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Research history" }));
+    expect(await screen.findByText("Thesis Review")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Delete Thesis Review" }));
+
+    await waitFor(() => expect(onDelete).toHaveBeenCalledWith("workspace-1"));
+    expect(screen.queryByText("Thesis Review")).toBeNull();
   });
 });

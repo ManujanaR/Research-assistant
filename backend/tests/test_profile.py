@@ -408,5 +408,6 @@ def test_migration_keeps_existing_users_working(tmp_path: Path) -> None:
         assert legacy_user.institution is None
         assert legacy_user.research_interests_json == "[]"
         assert legacy_user.preferred_language is None
+        assert legacy_user.workspace_migration_completed is True
     finally:
         session.close()

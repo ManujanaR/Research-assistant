@@ -12,6 +12,7 @@ from app.api.workspaces import (
     rename_workspace,
     update_workspace,
 )
+from app.models.conversation import Conversation
 from app.models.document import DocumentMetadata
 from app.models.user import User
 from app.schemas.workspace import WorkspaceRenameRequest, WorkspaceWrite
@@ -76,3 +77,23 @@ async def test_workspace_isolation_returns_404(test_db: Session) -> None:
     with pytest.raises(HTTPException) as exc_info:
         await get_workspace(created.id, user_b, test_db)
     assert exc_info.value.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_deleted_legacy_workspace_is_not_recreated(test_db: Session) -> None:
+    user = User(id="legacy-user", email="legacy@example.com", password_hash="hash")
+    doc_hash = "c" * 64
+    test_db.add(user)
+    test_db.commit()
+    record_owner(doc_hash, user.id, db=test_db)
+    test_db.add(Conversation(owner_id=user.id, scope_key=doc_hash, messages_json="[]"))
+    test_db.commit()
+
+    migrated = await list_workspaces(user, test_db, "")
+    assert len(migrated) == 1
+    assert user.workspace_migration_completed is True
+
+    await delete_workspace(migrated[0].id, user, test_db)
+
+    assert await list_workspaces(user, test_db, "") == []
+    assert test_db.query(Conversation).filter_by(owner_id=user.id).count() == 1

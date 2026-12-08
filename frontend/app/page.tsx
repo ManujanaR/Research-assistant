@@ -62,6 +62,7 @@ export default function Home() {
   const summaryAbortControllerRef = useRef<AbortController | null>(null);
   const workspaceIdRef = useRef<string | null>(null);
   const workspaceSaveRef = useRef<Promise<unknown> | null>(null);
+  const workspaceAutosaveSuppressedRef = useRef(false);
   const [personaMode, setPersonaMode] = useState<"reader" | "author">("reader");
 
   const documentStatus: DocumentStatus = isIndexing
@@ -139,6 +140,7 @@ export default function Home() {
   }, [documents, chatScopeKey, activeDocHash, personaMode, currentChatMessages]);
 
   const flushWorkspace = useCallback(async () => {
+    if (workspaceAutosaveSuppressedRef.current) return;
     const payload = workspacePayload();
     if (!payload) return;
     await workspaceSaveRef.current?.catch(() => undefined);
@@ -266,6 +268,10 @@ export default function Home() {
   }, []);
 
   const handleUploaded = async (result: UploadResponse) => {
+    if (workspaceAutosaveSuppressedRef.current) {
+      workspaceIdRef.current = null;
+      workspaceAutosaveSuppressedRef.current = false;
+    }
     summaryAbortControllerRef.current?.abort();
     const summaryController = new AbortController();
     summaryAbortControllerRef.current = summaryController;
@@ -333,6 +339,7 @@ export default function Home() {
     setActiveTab("chat");
     setChatMessagesByDoc({});
     workspaceIdRef.current = null;
+    workspaceAutosaveSuppressedRef.current = false;
     setPersonaMode("reader");
   };
 
@@ -365,6 +372,7 @@ export default function Home() {
     });
     setPersonaMode(workspace.persona);
     workspaceIdRef.current = workspace.id;
+    workspaceAutosaveSuppressedRef.current = false;
     const restoredSummary = await getSummary(activeDocument.doc_hash);
     setSummary(restoredSummary);
     setSummariesByDoc({ [activeDocument.doc_hash]: restoredSummary });
@@ -552,7 +560,15 @@ export default function Home() {
         }))}
       />
 
-      <HistoryButton onRestore={handleRestoreWorkspace} />
+      <HistoryButton
+        onRestore={handleRestoreWorkspace}
+        onDelete={(workspaceId) => {
+          if (workspaceIdRef.current === workspaceId) {
+            workspaceAutosaveSuppressedRef.current = true;
+            workspaceIdRef.current = null;
+          }
+        }}
+      />
 
       <ViewPdfButton
         ref={viewPdfButtonRef}

@@ -74,6 +74,16 @@ def run_migrations(target_engine: Engine | None = None) -> None:
                         text(f"ALTER TABLE users ADD COLUMN {column} {definition}")
                     )
                     logger.info("Migrated: added %s column to users table.", column)
+            if "workspace_migration_completed" not in columns:
+                # shortcut: existing accounts default complete so deleted workspaces cannot be resurrected from legacy rows.
+                conn.execute(
+                    text(
+                        "ALTER TABLE users ADD COLUMN workspace_migration_completed BOOLEAN NOT NULL DEFAULT 1"
+                    )
+                )
+                logger.info(
+                    "Migrated: added workspace_migration_completed column to users table."
+                )
             conn.commit()
 
         if "document_ownership" in table_names:

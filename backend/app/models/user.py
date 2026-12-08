@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -38,6 +38,9 @@ class User(Base):
         Text, nullable=False, default="[]"
     )
     preferred_language: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    workspace_migration_completed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
     token_version: Mapped[int] = mapped_column(
         Integer,
         nullable=False,

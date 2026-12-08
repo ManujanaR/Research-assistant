@@ -64,24 +64,29 @@ def _owned(workspace_id: str, user_id: str, db: Session) -> Workspace:
 
 
 def _migrate_legacy(user_id: str, db: Session) -> None:
-    if db.query(Workspace).filter(Workspace.owner_id == user_id).first():
+    user = db.get(User, user_id)
+    if not user or user.workspace_migration_completed:
         return
-    for conversation in db.query(Conversation).filter(Conversation.owner_id == user_id):
-        hashes = conversation.scope_key.split(":")
-        titles = _titles(hashes, db)
-        db.add(
-            Workspace(
-                owner_id=user_id,
-                name=titles[0]
-                if len(titles) == 1
-                else f"{titles[0]} + {len(titles) - 1} papers",
-                document_hashes_json=json.dumps(hashes),
-                active_document_hash=hashes[0],
-                selected_document_hashes_json=json.dumps(hashes),
-                messages_json=conversation.messages_json,
-                updated_at=conversation.updated_at,
+    if not db.query(Workspace).filter(Workspace.owner_id == user_id).first():
+        for conversation in db.query(Conversation).filter(
+            Conversation.owner_id == user_id
+        ):
+            hashes = conversation.scope_key.split(":")
+            titles = _titles(hashes, db)
+            db.add(
+                Workspace(
+                    owner_id=user_id,
+                    name=titles[0]
+                    if len(titles) == 1
+                    else f"{titles[0]} + {len(titles) - 1} papers",
+                    document_hashes_json=json.dumps(hashes),
+                    active_document_hash=hashes[0],
+                    selected_document_hashes_json=json.dumps(hashes),
+                    messages_json=conversation.messages_json,
+                    updated_at=conversation.updated_at,
+                )
             )
-        )
+    user.workspace_migration_completed = True
     db.commit()
 
 

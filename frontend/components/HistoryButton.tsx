@@ -14,8 +14,10 @@ import {
 
 export function HistoryButton({
   onRestore,
+  onDelete,
 }: {
   onRestore: (workspace: WorkspaceResponse) => Promise<void>;
+  onDelete?: (workspaceId: string) => void;
 }) {
   const [portalTarget, setPortalTarget] = useState<Element | null>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -68,6 +70,7 @@ export function HistoryButton({
     try {
       await deleteWorkspace(item.id);
       setItems((current) => current.filter((entry) => entry.id !== item.id));
+      onDelete?.(item.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete workspace.");
     }
