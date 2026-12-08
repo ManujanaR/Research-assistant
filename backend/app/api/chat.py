@@ -430,6 +430,7 @@ async def chat(
             client=llm_client,
             question=request.message,
             max_sources=max_relevant,
+            verification_chunks=context_chunks,
         ),
         media_type="text/event-stream",
     )

@@ -1169,6 +1169,49 @@ describe("Frontend UI Components", () => {
       expect(streamChat).toHaveBeenCalledTimes(1);
     });
 
+    it("shows the final answer evidence status and validated claim provenance", async () => {
+      vi.mocked(streamChat).mockImplementation(async (_params, handlers) => {
+        handlers.onToken("The model reports 91% accuracy.");
+        handlers.onVerification?.({
+          status: "fully_supported",
+          claims: [
+            {
+              claim: "The model reports 91% accuracy.",
+              support: "fully_supported",
+              sources: [
+                {
+                  page_number: 7,
+                  doc_hash: "a".repeat(64),
+                  document_title: "Paper A",
+                },
+              ],
+            },
+          ],
+        });
+        handlers.onSources([
+          { page_number: 7, snippet: "The model reports 91% accuracy." },
+        ]);
+        handlers.onDone();
+      });
+
+      render(<ChatPanel docHash={docHash} />);
+      fireEvent.change(
+        screen.getByPlaceholderText(/ask (?:a|any) question about this paper/i),
+        { target: { value: "What accuracy was reported?" } }
+      );
+      fireEvent.click(screen.getByRole("button", { name: /send message/i }));
+
+      const verification = await screen.findByTestId("answer-verification");
+      expect(
+        within(verification).getByText("Evidence check: Fully supported")
+      ).toBeDefined();
+      fireEvent.click(within(verification).getByText(/Evidence check:/i));
+      expect(
+        within(verification).getByText("The model reports 91% accuracy.")
+      ).toBeDefined();
+      expect(within(verification).getByText(/Paper A, page 7/)).toBeDefined();
+    });
+
     it("a chat answer with two sources shows collapsed Sources (2), and expanding it shows page numbers and passages", async () => {
       vi.mocked(streamChat).mockImplementation(async (_params, handlers) => {
         handlers.onToken("Multi-head attention improves capacity.");

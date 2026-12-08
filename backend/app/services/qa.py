@@ -642,6 +642,7 @@ async def stream_chat_response(
     client: Any,
     question: str = "",
     max_sources: int = 3,
+    verification_chunks: list[RetrievedChunk] | None = None,
 ) -> AsyncIterator[str]:
     """Stream chat response tokens, followed by sources and completion signal in SSE format."""
     settings = get_settings()
@@ -675,6 +676,17 @@ async def stream_chat_response(
             sources_payload: list[dict[str, Any]] = []
         else:
             sources_payload = [s.model_dump() for s in sources[:max_sources]]
+
+        if sources_payload and verification_chunks:
+            from app.services.research_agents import verify_answer_claims
+
+            verification = await verify_answer_claims(
+                answer=full_answer,
+                chunks=verification_chunks,
+                client=client,
+            )
+            if verification:
+                yield f"event: verification\ndata: {json.dumps(verification)}\n\n"
 
         yield f"event: sources\ndata: {json.dumps(sources_payload)}\n\n"
         yield f"event: done\ndata: {json.dumps({})}\n\n"

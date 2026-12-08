@@ -301,6 +301,53 @@ describe("frontend api client", () => {
       ]);
     });
 
+    it("parses claim-level evidence verification events", async () => {
+      const verification = {
+        status: "fully_supported" as const,
+        claims: [
+          {
+            claim: "The model reports 91% accuracy.",
+            support: "fully_supported" as const,
+            sources: [
+              {
+                page_number: 7,
+                doc_hash: "a".repeat(64),
+                document_title: "Paper A",
+              },
+            ],
+          },
+        ],
+      };
+      global.fetch = vi.fn().mockResolvedValue(
+        mockResponse({
+          status: 200,
+          ok: true,
+          body: createMockStream([
+            'event: token\ndata: {"text": "Answer"}\n\n',
+            `event: verification\ndata: ${JSON.stringify(verification)}\n\n`,
+            "event: sources\ndata: []\n\n",
+            "event: done\ndata: {}\n\n",
+          ]),
+        })
+      );
+
+      let receivedVerification;
+      await streamChat(
+        { doc_hash: "a".repeat(64), message: "What accuracy?" },
+        {
+          onToken: () => {},
+          onSources: () => {},
+          onVerification: (value) => {
+            receivedVerification = value;
+          },
+          onDone: () => {},
+          onError: () => {},
+        }
+      );
+
+      expect(receivedVerification).toEqual(verification);
+    });
+
     it("handles a frame split across two chunks", async () => {
       const sseChunks = [
         'event: token\ndata: {"text": "split',

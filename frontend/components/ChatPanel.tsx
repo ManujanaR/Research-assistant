@@ -12,14 +12,22 @@ import {
   ChevronUp,
   Sparkles,
   UploadCloud,
+  ShieldCheck,
+  ShieldAlert,
 } from "lucide-react";
-import { ChatMessage, ChatSource, streamChat } from "@/lib/api";
+import {
+  AnswerVerification,
+  ChatMessage,
+  ChatSource,
+  streamChat,
+} from "@/lib/api";
 import { SourceCard } from "./SourceCard";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 
 export interface MessageWithSources extends ChatMessage {
   id: string;
   sources?: ChatSource[];
+  verification?: AnswerVerification;
   scopeDocumentHashes?: string[];
 }
 
@@ -335,6 +343,13 @@ export function ChatPanel({
               )
             );
           },
+          onVerification: (verification) => {
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === assistantMsgId ? { ...msg, verification } : msg
+              )
+            );
+          },
           onDone: () => {
             setIsStreaming(false);
             abortControllerRef.current = null;
@@ -396,6 +411,13 @@ export function ChatPanel({
               Boolean(msg.sources && msg.sources.length > 0);
             const msgSources = msg.sources || [];
             const isBlockExpanded = Boolean(expandedCitationBlocks[msg.id]);
+            const verification = msg.verification;
+            const verificationLabel =
+              verification?.status === "fully_supported"
+                ? "Fully supported"
+                : verification?.status === "partially_supported"
+                  ? "Partially supported"
+                  : "Unsupported claims found";
 
             return (
               <div
@@ -428,6 +450,40 @@ export function ChatPanel({
                     )}
                   </div>
                 </div>
+
+                {msg.role === "assistant" && verification && (
+                  <details
+                    data-testid="answer-verification"
+                    className="w-full max-w-[85%] rounded-lg border border-border-subtle bg-surface-panel px-3 py-2 text-xs"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center gap-1.5 font-semibold text-text-secondary">
+                      {verification.status === "fully_supported" ? (
+                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
+                      )}
+                      Evidence check: {verificationLabel}
+                    </summary>
+                    <div className="mt-2 space-y-2 border-t border-border-subtle pt-2">
+                      {verification.claims.map((claim, claimIndex) => (
+                        <div key={`${msg.id}-claim-${claimIndex}`}>
+                          <p className="text-text-primary">{claim.claim}</p>
+                          <p className="mt-0.5 text-text-secondary">
+                            {claim.support.replaceAll("_", " ")}
+                            {claim.sources.length > 0 &&
+                              ` · ${claim.sources
+                                .map((source) =>
+                                  source.page_number === null
+                                    ? source.document_title || "Source"
+                                    : `${source.document_title ? `${source.document_title}, ` : ""}page ${source.page_number}`
+                                )
+                                .join("; ")}`}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
 
                 {/* Citation block beneath the message */}
                 {hasSources && (

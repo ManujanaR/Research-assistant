@@ -36,6 +36,25 @@ export interface ChatSource {
   document_title?: string | null;
 }
 
+export type EvidenceSupport =
+  | "fully_supported"
+  | "partially_supported"
+  | "unsupported";
+
+export interface ClaimEvidence {
+  claim: string;
+  support: EvidenceSupport;
+  sources: Pick<
+    ChatSource,
+    "page_number" | "doc_hash" | "document_title"
+  >[];
+}
+
+export interface AnswerVerification {
+  status: EvidenceSupport;
+  claims: ClaimEvidence[];
+}
+
 export interface UserResponse {
   id: string;
   email: string;
@@ -91,6 +110,7 @@ export interface StreamChatParams {
 export interface StreamChatHandlers {
   onToken: (text: string) => void;
   onSources: (sources: ChatSource[]) => void;
+  onVerification?: (verification: AnswerVerification) => void;
   onDone: () => void;
   onError: (detail: string) => void;
 }
@@ -469,6 +489,8 @@ export async function streamChat(
             ? (ev.data as ChatSource[])
             : [];
           handlers.onSources(sources);
+        } else if (ev.event === "verification") {
+          handlers.onVerification?.(ev.data as AnswerVerification);
         } else if (ev.event === "done") {
           finished = true;
           handlers.onDone();
@@ -497,6 +519,8 @@ export async function streamChat(
             ? (ev.data as ChatSource[])
             : [];
           handlers.onSources(sources);
+        } else if (ev.event === "verification") {
+          handlers.onVerification?.(ev.data as AnswerVerification);
         } else if (ev.event === "done") {
           finished = true;
           handlers.onDone();
