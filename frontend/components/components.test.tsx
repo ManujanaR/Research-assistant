@@ -18,6 +18,7 @@ import { StudioPanel } from "./StudioPanel";
 import { ChatPanel } from "./ChatPanel";
 import { ExportButton } from "./ExportButton";
 import { ThemeToggle } from "./ThemeToggle";
+import { HeaderSecondaryActions } from "./HeaderSecondaryActions";
 import { AuthPanel } from "./AuthPanel";
 import { ConvertLink } from "./ConvertLink";
 import { CredibilityCard } from "./CredibilityCard";
@@ -1781,6 +1782,20 @@ describe("Frontend UI Components", () => {
 
       expect(document.documentElement.classList.contains("dark")).toBe(false);
       expect(localStorage.getItem("theme")).toBe("light");
+    });
+  });
+
+  describe("HeaderSecondaryActions", () => {
+    it("opens mobile actions and closes them with Escape", () => {
+      render(<HeaderSecondaryActions />);
+      const more = screen.getByRole("button", { name: "More actions" });
+
+      fireEvent.click(more);
+      expect(more.getAttribute("aria-expanded")).toBe("true");
+      expect(screen.getByRole("menu")).toBeDefined();
+
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(more.getAttribute("aria-expanded")).toBe("false");
     });
   });
 

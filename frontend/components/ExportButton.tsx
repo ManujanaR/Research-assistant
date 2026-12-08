@@ -19,6 +19,7 @@ export function ExportButton({ docHash, docHashes, messages = [] }: ExportButton
   useEffect(() => {
     // Mount the button into the top bar header actions area to the left of the theme toggle
     const headerActions =
+      document.querySelector('[data-testid="secondary-header-actions"]') ||
       document.querySelector('[data-testid="top-bar-actions"]') ||
       document.querySelector("header.bg-surface-panel .flex.items-center.gap-2\\.5") ||
       document.querySelector("header .flex.items-center.gap-2\\.5");

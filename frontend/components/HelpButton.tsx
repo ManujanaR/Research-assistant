@@ -17,6 +17,7 @@ export const HelpButton = forwardRef<HTMLButtonElement, HelpButtonProps>(
 
     useEffect(() => {
       const headerActions =
+        document.querySelector('[data-testid="secondary-header-actions"]') ||
         document.querySelector('[data-testid="top-bar-actions"]') ||
         document.querySelector("header.bg-surface-panel .flex.items-center.gap-2\\.5") ||
         document.querySelector("header .flex.items-center.gap-2\\.5");

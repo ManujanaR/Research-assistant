@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "katex/dist/katex.min.css";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { HeaderSecondaryActions } from "@/components/HeaderSecondaryActions";
 
 export const metadata: Metadata = {
   title: "Research Assistant",
@@ -49,7 +49,7 @@ export default function RootLayout({
               </span>
             </div>
             <div data-testid="top-bar-actions" className="flex shrink-0 items-center gap-1.5">
-              <ThemeToggle />
+              <HeaderSecondaryActions />
             </div>
           </div>
         </header>
