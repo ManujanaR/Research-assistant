@@ -1,6 +1,7 @@
 """Service for building executive Word (.docx) export documents matching reference styling."""
 
 import io
+import json
 import re
 from typing import Any
 
@@ -10,6 +11,7 @@ from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
 from docx.shared import Inches, Pt, RGBColor
 
+from app.schemas.credibility import DISCLAIMER, CredibilitySignals
 from app.schemas.export import ExportMessage
 from app.services.export_style import (
     BREAKDOWN_BLOCKS,
@@ -50,7 +52,6 @@ from app.services.export_style import (
     LABEL_ATTR_STATUS,
     LABEL_SIG_CITATIONS,
     LABEL_SIG_REFERENCES,
-    LABEL_SIG_SCORE,
     LABEL_SIG_VENUE,
     LABEL_YOUR_NOTES,
     LINE_SPACING_ACTION_ITEMS,
@@ -503,6 +504,89 @@ def _add_literature_matrix(doc: Document, rows: list[Any]) -> None:
             cell.text = str(value or NOT_STATED)
 
 
+def _export_signals(credibility: Any | None) -> CredibilitySignals:
+    """Read both ORM snapshots and response objects without inventing defaults."""
+    if credibility is None:
+        return CredibilitySignals()
+    if isinstance(credibility, dict):
+        payload = credibility.get("signals", {})
+    else:
+        payload = getattr(credibility, "signals", None)
+        if payload is None:
+            raw = getattr(credibility, "signals_json", None)
+            try:
+                payload = json.loads(raw) if isinstance(raw, str) else {}
+            except (ValueError, TypeError):
+                payload = {}
+    try:
+        return CredibilitySignals.model_validate(payload)
+    except (ValueError, TypeError):
+        return CredibilitySignals()
+
+
+def _add_registry_evidence(doc: Any, credibility: Any | None) -> None:
+    signals = _export_signals(credibility)
+    doc.add_paragraph("Publication & Reporting Signals", style="Heading 2")
+    doc.add_paragraph(DISCLAIMER)
+    doc.add_paragraph(
+        "No recorded update is not proof that a paper has no corrections or retractions."
+    )
+    if not signals.providers:
+        doc.add_paragraph(
+            "Registry evidence not available. Upload the paper again to refresh legacy results."
+        )
+    for provider in signals.providers:
+        lines = [f"{provider.provider}: {provider.status.replace('_', ' ')}"]
+        if provider.checked_at:
+            lines.append(
+                f"Retrieved: {provider.checked_at}; lookup: {provider.method}; title agreement: {provider.match_confidence:.0%}"
+            )
+        if provider.title:
+            lines.append(
+                f"{'Candidate' if provider.status == 'conflict' else 'Title'}: {provider.title}"
+            )
+        if provider.doi:
+            lines.append(f"DOI: {provider.doi}")
+        if provider.record_url:
+            lines.append(f"Record: {provider.record_url}")
+        if provider.status == "matched":
+            if provider.institutions:
+                lines.append(
+                    "Reported institutions: " + ", ".join(provider.institutions)
+                )
+            if provider.authors:
+                lines.append("Authors: " + ", ".join(provider.authors))
+            for label, value in [
+                ("Year", provider.year),
+                ("Publisher", provider.publisher),
+                ("Venue", provider.venue),
+                ("Citations", provider.citation_count),
+                ("Influential citations", provider.influential_citation_count),
+                ("Open access reported", provider.open_access),
+            ]:
+                if value is not None:
+                    lines.append(f"{label}: {value}")
+            if provider.retracted:
+                lines.append("RETRACTION WARNING: review the registry notice.")
+            if provider.corrected:
+                lines.append("Correction recorded: review the update.")
+            lines.extend(provider.publication_updates)
+            lines.extend(f"Repository / host: {r}" for r in provider.repositories)
+            if provider.metadata_sources:
+                lines.append(
+                    "Underlying metadata sources: "
+                    + ", ".join(provider.metadata_sources)
+                )
+            lines.extend(provider.related_resources)
+        lines.extend(provider.warnings)
+        if provider.message:
+            lines.append(provider.message)
+        doc.add_paragraph("\n".join(lines))
+    doc.add_paragraph(
+        f"Local reporting detection: estimated references {signals.reference_count_estimated}; sections {signals.structure_sections_found}/4; limitations detected: {signals.has_limitations_section}; code/data link detected: {signals.open_artifacts_detected}. Detection does not assess quality or availability."
+    )
+
+
 def build_docx(
     summary: Any,
     filename: str,
@@ -554,11 +638,10 @@ def build_docx(
     )
 
     # Resolve credibility payload signals
-    venue_status = "Unverified (Unindexed Draft)"
-    references_status = "10 detected"
-    citations_status = "Recent baseline"
+    venue_status = "Not verified"
+    references_status = "Not analyzed"
+    citations_status = "Not verified"
     domain_status = "No academic domain"
-    score_val = 40
     is_ref_estimated = True
     is_venue_unverified = True
 
@@ -578,15 +661,11 @@ def build_docx(
             ):
                 is_venue_unverified = False
 
-        score = getattr(credibility, "score", None)
-        if score is None and isinstance(credibility, dict):
-            score = credibility.get("score")
-        if score is not None:
-            score_val = int(score)
-
         sig = getattr(credibility, "signals", None)
         if not sig and isinstance(credibility, dict):
             sig = credibility.get("signals")
+        if not sig:
+            sig = _export_signals(credibility).model_dump()
 
         if sig:
             # References
@@ -605,14 +684,8 @@ def build_docx(
             if is_ref_est is not None:
                 is_ref_estimated = bool(is_ref_est)
 
-            # Citations
-            c_count = (
-                getattr(sig, "citation_count", None)
-                if not isinstance(sig, dict)
-                else sig.get("citation_count")
-            )
-            if c_count and int(c_count) > 0:
-                citations_status = f"{c_count} recorded"
+            if _export_signals(credibility).providers:
+                citations_status = "See dated registry evidence"
 
             # Domain
             affil = (
@@ -621,7 +694,9 @@ def build_docx(
                 else sig.get("author_academic_affiliation")
             )
             if affil:
-                domain_status = "Academic (.edu / ac)"
+                domain_status = "Academic pattern detected (not authenticated)"
+
+            is_venue_unverified = not _export_signals(credibility).matched_venue
 
     # -----------------------------------------------------------------------
     # Document Header & Metadata Banner
@@ -714,7 +789,12 @@ def build_docx(
             LABEL_SIG_CITATIONS,
             citations_status,
         ),
-        (LABEL_ATTR_DOMAIN, domain_status, LABEL_SIG_SCORE, f"{score_val} / 100"),
+        (
+            LABEL_ATTR_DOMAIN,
+            domain_status,
+            "Identity",
+            _export_signals(credibility).identity_status.replace("_", " "),
+        ),
     ]
 
     zebra_fills = [
@@ -758,6 +838,7 @@ def build_docx(
             )
 
     _add_spacer(doc, space_after=SPACING_SPACER_MEDIUM)
+    _add_registry_evidence(doc, credibility)
 
     # -----------------------------------------------------------------------
     # Section 2: Executive Research Breakdown
@@ -975,7 +1056,7 @@ def build_docx(
 
     if not action_items:
         action_items.append(
-            "All initial credibility indicators verified. Proceed with full research review."
+            "Review the registry evidence and assess the research methods and findings."
         )
 
     action_text = "\n".join(
@@ -1135,14 +1216,13 @@ def build_multi_docx(
         )
 
         credibility = paper.get("credibility")
-        score = getattr(credibility, "score", None) if credibility else None
         badge = getattr(credibility, "badge_label", None) if credibility else None
         metadata_rows = [
             ("Attribute", "Record Details"),
             ("Authors", _resolve_paper_authors(summary, paper.get("metadata"))),
             (
-                "Credibility Score",
-                f"{score} / 100" if score is not None else "Not scored",
+                "Identity",
+                _export_signals(credibility).identity_status.replace("_", " "),
             ),
             ("Indexing Source", badge or "Not verified"),
         ]
@@ -1171,6 +1251,7 @@ def build_multi_docx(
                     color=RGB_TEXT_SLATE,
                 )
         _add_spacer(doc, Pt(6))
+        _add_registry_evidence(doc, credibility)
 
         for heading, field_name in BREAKDOWN_BLOCKS:
             display_heading = heading.lstrip("■ ").upper()

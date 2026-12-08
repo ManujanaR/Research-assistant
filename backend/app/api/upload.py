@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 import openai
@@ -118,7 +119,12 @@ async def upload_document(
                 db.add(cred_record)
                 db.commit()
 
-            if cred_record.status != "completed":
+            if (
+                cred_record.status != "completed"
+                or '"version": 2' not in cred_record.signals_json
+                or cred_record.updated_at.replace(tzinfo=UTC)
+                < datetime.now(UTC) - timedelta(days=1)
+            ):
                 cred_record.status = "processing"
                 db.commit()
                 background_tasks.add_task(

@@ -306,7 +306,7 @@ async def test_openalex_network_timeout_sets_error_and_falls_back(
             assert record.status == "completed"
             assert record.external_check == "error"
             assert record.score > 0  # Scored via internal heuristics
-            assert record.badge_label in ("Preprint Series", "Unindexed Draft")
+            assert record.badge_label == "Not verified"
         finally:
             db.close()
 

@@ -2390,7 +2390,7 @@ describe("Frontend UI Components", () => {
       ).toBeDefined();
     });
 
-    it("renders completed 5-row checklist, badge, bonus, and secondary score", async () => {
+    it("renders reporting evidence without a numeric credibility score", async () => {
       const completedData: CredibilityResponse = {
         status: "completed",
         external_check: "matched",
@@ -2428,13 +2428,13 @@ describe("Frontend UI Components", () => {
 
       // Badge
       const badge = screen.getByTestId("credibility-badge");
-      expect(badge.textContent).toBe("Venue Matched in Crossref");
+      expect(badge.textContent).toBe("Legacy results — upload again to refresh");
 
       // 5-Row checklist items
       expect(screen.getByText("CVPR")).toBeDefined();
       expect(screen.getByText("15 detected")).toBeDefined();
-      expect(screen.getByText("25 recorded")).toBeDefined();
-      expect(screen.getByText("Academic (.edu / ac)")).toBeDefined();
+      expect(screen.getByText("Citation data not verified")).toBeDefined();
+      expect(screen.getByText("Academic affiliation pattern detected (not authenticated)")).toBeDefined();
       expect(screen.getByText("3/4 sections")).toBeDefined();
 
       // Tooltip for references < 20
@@ -2443,16 +2443,14 @@ describe("Frontend UI Components", () => {
       // Bonus row
       expect(screen.getByTestId("credibility-bonus")).toBeDefined();
       expect(
-        screen.getByText("+5 bonus: Public code/data repo detected")
+        screen.getByText("Public code/data link detected; availability not checked.")
       ).toBeDefined();
 
       // Secondary figure
-      expect(screen.getByTestId("credibility-score-figure").textContent).toBe(
-        "82/100"
-      );
+      expect(screen.queryByTestId("credibility-score-figure")).toBeNull();
     });
 
-    it("renders 'Analysis unavailable' when polling times out (> 30s)", async () => {
+    it("renders 'Analysis unavailable' when polling times out (> 180s)", async () => {
       vi.useFakeTimers();
 
       vi.mocked(getDocumentCredibility).mockResolvedValue({
@@ -2480,9 +2478,9 @@ describe("Frontend UI Components", () => {
 
       render(<CredibilityCard docHash="test-doc-hash" />);
 
-      // Fast-forward past 30 seconds
+      // Fast-forward past 180 seconds
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(31000);
+        await vi.advanceTimersByTimeAsync(181000);
       });
 
       expect(screen.getByTestId("credibility-card-error")).toBeDefined();
@@ -2560,7 +2558,7 @@ describe("Frontend UI Components", () => {
       });
 
       const badge = screen.getByTestId("credibility-badge");
-      expect(badge.textContent).toBe("Unindexed Draft");
+      expect(badge.textContent).toBe("Legacy results — upload again to refresh");
 
       const refCountEl = screen.getByTestId("ref-count-text");
       expect(refCountEl.textContent).toBe("0 detected");
@@ -2600,7 +2598,7 @@ describe("Frontend UI Components", () => {
       });
 
       const badge = screen.getByTestId("credibility-badge");
-      expect(badge.textContent).toBe("Indexed in OpenAlex");
+      expect(badge.textContent).toBe("Legacy results — upload again to refresh");
       expect(badge.className).toContain("text-emerald-700");
     });
   });

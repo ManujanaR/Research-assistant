@@ -1,4 +1,4 @@
-"""Asynchronous Document Credibility & Reporting Signals Service using OpenAlex."""
+"""Background publication verification and local reporting signal extraction."""
 
 import json
 import logging
@@ -17,7 +17,7 @@ from app.services.credibility_cache import CredibilityCache
 
 logger = logging.getLogger(__name__)
 
-# Strict 2.5s timeout for OpenAlex API requests
+# Timeout for legacy OpenAlex lookup helpers.
 OPENALEX_TIMEOUT_SECONDS = 5.0
 EXTERNAL_API_TIMEOUT_SECONDS = 5.0
 OPENALEX_TITLE_MATCH_THRESHOLD = 0.85
@@ -256,7 +256,7 @@ async def fetch_openalex_by_doi(
 
     url = f"https://api.openalex.org/works/https://doi.org/{clean_doi}"
     headers = {
-        "User-Agent": "ResearchAssistant/1.0 (mailto:dev@local.app)",
+        "User-Agent": "ResearchAssistant/1.0 (academic metadata verification)",
         "Accept": "application/json",
     }
     logger.info("[Credibility] Extracted DOI: %s", clean_doi)
@@ -342,7 +342,7 @@ async def fetch_openalex_by_title(
     encoded_title = urllib.parse.quote(clean_title)
     url = f"https://api.openalex.org/works?search={encoded_title}&per-page=1"
     headers = {
-        "User-Agent": "ResearchAssistant/1.0 (mailto:dev@local.app)",
+        "User-Agent": "ResearchAssistant/1.0 (academic metadata verification)",
         "Accept": "application/json",
     }
     logger.info("[Credibility] Title passed to OpenAlex: %s", clean_title)
@@ -621,7 +621,7 @@ async def evaluate_document_credibility(
     full_text: str | None = None,
     http_client: httpx.AsyncClient | None = None,
 ) -> DocumentCredibility:
-    """Asynchronously evaluate publication and reporting signals for a document using OpenAlex."""
+    """Evaluate local reporting signals and dated registry evidence independently."""
     from app.services.qa import rebuild_text_from_chroma
 
     # If full text not provided, rebuild from Chroma
@@ -685,100 +685,89 @@ async def evaluate_document_credibility(
     doi = extract_doi(f"{page_1_text}\n\n{full_text[:8000]}")
     logger.info("[Credibility] Extracted DOI: %s", doi)
 
-    external_check = "skipped"
-    external_record: dict[str, Any] | None = None
-    title_similarity = 0.0
+    from app.models.document import DocumentMetadata
+    from app.schemas.credibility import DISCLAIMER, RegistryEvidence
+    from app.services.registries import identity_status, presentation, verify_registries
 
-    # Step 1: Universal DOI Extraction (Priority 1)
-    if doi:
-        try:
-            external_record = await fetch_openalex_by_doi(doi, client=http_client)
-            if external_record:
-                ext_title = external_record.get("title", "")
-                if title:
-                    title_similarity = compute_flexible_similarity(title, ext_title)
-                else:
-                    title_similarity = 1.0
-                logger.info(
-                    "[Credibility] OpenAlex matched title & Token Similarity Score: '%s' with score %.2f",
-                    ext_title,
-                    title_similarity,
-                )
-                if title_similarity >= OPENALEX_TITLE_MATCH_THRESHOLD:
-                    external_check = "matched"
-                else:
-                    logger.info(
-                        "[Credibility] DOI title similarity %.2f < %.2f threshold",
-                        title_similarity,
-                        OPENALEX_TITLE_MATCH_THRESHOLD,
-                    )
-                    external_check = "not_matched"
-                    external_record = None
-            else:
-                logger.info(
-                    "[Credibility] Reason for fallback (timeout, mismatch, 404, etc.): DOI %s returned 404 in OpenAlex",
-                    doi,
-                )
-                external_check = "not_matched"
-        except (TimeoutError, httpx.TimeoutException):
-            logger.info(
-                "[Credibility] Reason for fallback (timeout, mismatch, 404, etc.): OpenAlex DOI request timed out (> 5.0s)"
-            )
-            external_check = "error"
-            external_record = None
-        except Exception as exc:  # noqa: BLE001
-            logger.info(
-                "[Credibility] Reason for fallback (timeout, mismatch, 404, etc.): OpenAlex DOI error (%s)",
-                type(exc).__name__,
-            )
-            external_check = "error"
-            external_record = None
-
-    # Step 2: Universal Full-Text Title Search (Fallback if no DOI or DOI not matched)
-    if external_check != "matched" and title:
-        try:
-            fallback_record = await fetch_openalex_by_title(title, client=http_client)
-            if fallback_record:
-                ext_title = fallback_record.get("title", "")
-                sim = compute_flexible_similarity(title, ext_title)
-                logger.info(
-                    "[Credibility] OpenAlex matched title & Token Similarity Score: '%s' with score %.2f",
-                    ext_title,
-                    sim,
-                )
-                if sim >= OPENALEX_TITLE_MATCH_THRESHOLD:
-                    external_record = fallback_record
-                    title_similarity = sim
-                    external_check = "matched"
-                else:
-                    logger.info(
-                        "[Credibility] Reason for fallback (timeout, mismatch, 404, etc.): Token similarity %.2f < %.2f threshold",
-                        sim,
-                        OPENALEX_TITLE_MATCH_THRESHOLD,
-                    )
-                    if external_check != "error":
-                        external_check = "not_matched"
-            else:
-                logger.info(
-                    "[Credibility] Reason for fallback (timeout, mismatch, 404, etc.): OpenAlex title search yielded no results"
-                )
-                if external_check != "error":
-                    external_check = "not_matched"
-        except (TimeoutError, httpx.TimeoutException):
-            logger.info(
-                "[Credibility] Reason for fallback (timeout, mismatch, 404, etc.): OpenAlex title search timed out (> 5.0s)"
-            )
-            external_check = "error"
-            external_record = None
-        except Exception as exc:  # noqa: BLE001
-            logger.info(
-                "[Credibility] Reason for fallback (timeout, mismatch, 404, etc.): OpenAlex title search error (%s)",
-                type(exc).__name__,
-            )
-            external_check = "error"
-            external_record = None
+    metadata = (
+        db.query(DocumentMetadata).filter(DocumentMetadata.doc_hash == doc_hash).first()
+    )
+    authors: list[str] = []
+    year = None
+    if metadata:
+        if isinstance(metadata.authors, str):
+            try:
+                parsed = json.loads(metadata.authors)
+                authors = parsed if isinstance(parsed, list) else []
+            except (ValueError, TypeError):
+                authors = [
+                    a.strip()
+                    for a in re.split(r";|,| and ", metadata.authors)
+                    if a.strip()
+                ]
+        year = (
+            metadata.publication_year
+            if isinstance(metadata.publication_year, int)
+            else None
+        )
 
     ref_count = estimate_references_count(full_text)
+    _, local_signals, _, _ = calculate_credibility_score(
+        "skipped", None, 0, bool(doi), full_text, page_1_text, ref_count
+    )
+    local_signals.version = 2
+    record.status = "processing"
+    record.disclaimer = DISCLAIMER
+
+    async def save_progress(providers: list[RegistryEvidence]) -> None:
+        local_signals.providers = providers
+        local_signals.identity_status = identity_status(providers)
+        matched = [p for p in providers if p.status == "matched"]
+        local_signals.matched_venue = next((p.venue for p in matched if p.venue), None)
+        local_signals.has_limitations_section = bool(
+            re.search(
+                r"\b(limitations?|threats to validity)\b", full_text, re.IGNORECASE
+            )
+        )
+        record.badge_label, record.badge_variant = presentation(providers)
+        record.signals_json = local_signals.model_dump_json()
+        db.commit()
+
+    if http_client is not None:
+        providers = await verify_registries(
+            title or "", doi, authors, year, http_client, save_progress
+        )
+    else:
+        async with httpx.AsyncClient(timeout=5, follow_redirects=False) as client:
+            providers = await verify_registries(
+                title or "", doi, authors, year, client, save_progress
+            )
+
+    matched = [p for p in providers if p.status == "matched"]
+    external_check = (
+        "matched"
+        if matched
+        else "error"
+        if any(p.status == "unavailable" for p in providers)
+        else "not_matched"
+    )
+    preferred = next(
+        (p for p in matched if p.provider == "OpenAlex"),
+        matched[0] if matched else None,
+    )
+    external_record = (
+        {
+            "title": preferred.title,
+            "venue": preferred.venue,
+            "year": preferred.year,
+            "citation_count": preferred.citation_count or 0,
+            "doi": preferred.doi,
+        }
+        if preferred
+        else None
+    )
+    title_similarity = preferred.match_confidence if preferred else 0
+
     score, signals, badge_label, badge_variant = calculate_credibility_score(
         external_check=external_check,
         external_record=external_record,
@@ -791,6 +780,16 @@ async def evaluate_document_credibility(
     if doi and not signals.doi:
         signals.doi = doi
 
+    signals.version = 2
+    signals.providers = providers
+    signals.identity_status = identity_status(providers)
+    badge_label, badge_variant = presentation(providers)
+    signals.matched_venue = next((p.venue for p in matched if p.venue), None)
+    signals.has_doi = bool(doi or any(p.doi for p in matched))
+    signals.has_limitations_section = bool(
+        re.search(r"\b(limitations?|threats to validity)\b", full_text, re.IGNORECASE)
+    )
+    # Legacy numeric fields remain API-compatible; the UI and exports show evidence instead.
     record.status = "completed"
     record.external_check = external_check
     record.score = score

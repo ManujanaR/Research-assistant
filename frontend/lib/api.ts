@@ -777,7 +777,38 @@ export async function exportReport(
   return { blob, filename };
 }
 
+export interface RegistryEvidence {
+  provider: "Crossref" | "OpenAlex" | "Semantic Scholar" | "OpenAIRE" | "CORE";
+  status: "pending" | "matched" | "not_found" | "conflict" | "unavailable" | "not_configured";
+  checked_at?: string | null;
+  method?: "doi" | "title" | null;
+  title?: string | null;
+  doi?: string | null;
+  record_url?: string | null;
+  match_confidence: number;
+  authors: string[];
+  institutions?: string[];
+  year?: number | null;
+  publisher?: string | null;
+  venue?: string | null;
+  citation_count?: number | null;
+  influential_citation_count?: number | null;
+  open_access?: boolean | null;
+  repositories: string[];
+  metadata_sources?: string[];
+  related_resources: string[];
+  warnings: string[];
+  publication_updates: string[];
+  retracted: boolean;
+  corrected: boolean;
+  message?: string | null;
+}
+
 export interface CredibilitySignals {
+  version?: number;
+  identity_status?: "verified" | "partial" | "conflicting" | "not_verified";
+  providers?: RegistryEvidence[];
+  has_limitations_section?: boolean;
   venue_points?: number;
   citation_points?: number;
   reference_points?: number;

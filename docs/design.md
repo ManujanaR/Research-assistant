@@ -156,21 +156,15 @@ Default theme: light.
 
   * Drag & Drop file dropzone with supported format indicators (`PDF only`).
 
-### 4.6 Document Credibility & Reporting Signals Card (Left Column)
+### 4.6 Publication & Reporting Signals (Sources panel)
 
-* **Layout Placement:** Located in the **Left Sidebar ("Sources" panel), positioned directly below the uploaded document item** (above "Convert other files"). The right sidebar remains dedicated exclusively to the five-part Summary.
-* **Primary Display:** A clean 5-row visual signal checklist (Venue/Host, Citations, References, Affiliations, Structure) with clear status badges based on OpenAlex indexing and reporting scores:
-  * **Score >= 75:** `"Indexed in OpenAlex"` (Green badge)
-  * **Score 55–74:** `"Preprint Series"` (Yellow badge)
-  * **Score < 55:** `"Unindexed Draft"` (Neutral badge)
-* **Detail State Transitions:**
-  * **Empty state (no document uploaded):** Card is hidden.
-  * **Processing state:** Skeleton / spinner with *"Analyzing publication signals..."*.
-  * **Completed state:** 5-row signal checklist with badge and secondary score figure.
-  * **Timeout (> 30s) / Error state:** *"Analysis unavailable"*.
-* **Reporting Disclaimer:** Subtext clearly visible on the card: *"This score reflects structural reporting signals and database matches, not scientific validity."*
-* **Estimated References Tooltip:** If estimated references count is under 20, render an *"Estimated from layout"* tooltip.
-* **Author Affiliation Shape:** Awarded when verified via OpenAlex institutional affiliations or when author contact lines match academic domain patterns (`.edu`, `.edu.<country_code>`, `.ac`, `.ac.<country_code>`, `.gov`, `.gov.<country_code>`). Verifies domain pattern shape and global registry metadata, not institutional authentication.
+The card shows identity verification, publication updates, dated provider citation counts, and locally detected reporting completeness. Expandable registry evidence includes matching method, title agreement, DOI, authors/year, record links, retrieval time, repositories and related resources. No composite score is displayed.
+
+Checks run in priority order: Crossref, OpenAlex, Semantic Scholar (backend key), OpenAIRE, CORE (backend key). A DOI from a validated later match can backfill earlier title misses once. Conflicts are preserved, unavailable/unconfigured registries do not count against the paper, and correction/retraction warnings take priority over ordinary badges. Registry agreement does not imply independent scientific review.
+
+The card is hidden without a paper, shows a spinner before evidence arrives, then displays partial results during polling. Polling stops after three minutes or completion; partial evidence survives a timeout or network error. Legacy snapshots are marked for refresh by re-upload. Mobile details wrap long identifiers without clipping. Word exports use the same evidence and disclaimer.
+
+Only title/DOI queries reach fixed allowlisted registry endpoints; no document body, abstract, chat, account identity or workspace data is transmitted. Detection of sections, references, academic-domain patterns or code/data links is not a quality or authenticity judgment.
 
 ## 4.7 Export
 

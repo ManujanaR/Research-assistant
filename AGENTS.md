@@ -136,7 +136,8 @@ Q&A:
 Credibility and reporting signals:
 - Process credibility in the background without blocking the upload or summary response.
 - External network transmission constraints:
-  * Only outbound queries to the OpenAlex Works API (`api.openalex.org`) using strictly the extracted document Title or DOI string are permitted.
+  * Credibility lookups may use only `https://api.crossref.org/works` (and DOI paths), `https://api.openalex.org/works` (and DOI paths), `https://api.semanticscholar.org/graph/v1/paper/search` or `/graph/v1/paper/DOI:...`, `https://api.openaire.eu/search/researchProducts`, and `https://api.core.ac.uk/v3/search/works/`.
+  * Only the extracted document title or DOI, or a DOI discovered through a validated identity match, may be used as search data. API credentials stay in backend environment variables (`OPENALEX_API_KEY`, `SEMANTIC_SCHOLAR_API_KEY`, `CORE_API_KEY`). Do not send user email, identity, workspace data, abstracts, or document text. Do not follow registry links or download full text.
   * The document body text, extracted chunks, chat history, and user IDs must NEVER be sent to external services.
 - Dynamic header metadata extraction:
   * The dynamic header extraction uses an internal structured call on text already parsed by the application. It receives STRICTLY the isolated Page 1 header block (never the document body) and does not transmit data to external third parties.

@@ -115,12 +115,12 @@ PADDING_ACTION_ITEMS = (140, 140, 160, 160)
 # ---------------------------------------------------------------------------
 HEADER_SUBTITLE = "RESEARCH ASSISTANT • AI SYNTHESIS REPORT"
 
-HEADING_SECTION_1 = "1. Document Metrics & Credibility Assessment"
+HEADING_SECTION_1 = "1. Document Metrics & Publication Signals"
 HEADING_SECTION_2 = "2. Executive Research Breakdown"
 HEADING_SECTION_3 = "3. Paper Q&A Assistant Dialogue Transcript"
 HEADING_SECTION_4 = "4. Researcher Annotations & Follow-Up Actions"
 
-TABLE_METRICS_HEADERS = ["Document Attribute", "Value", "Credibility Signal", "Status"]
+TABLE_METRICS_HEADERS = ["Document Attribute", "Value", "Reporting Signal", "Status"]
 
 # Ground truth labels from reference file Table 1
 LABEL_ATTR_FILE = "File Name"
@@ -130,8 +130,8 @@ LABEL_ATTR_DOMAIN = "Academic Domain"
 
 LABEL_SIG_VENUE = "Venue Verification"
 LABEL_SIG_REFERENCES = "References Analyzed"
-LABEL_SIG_CITATIONS = "Citations Baseline"
-LABEL_SIG_SCORE = "Reporting Signals Score"
+LABEL_SIG_CITATIONS = "Citation Record"
+LABEL_SIG_SCORE = "Identity"
 
 # Five Executive Breakdown blocks with square markers (■  )
 BREAKDOWN_BLOCKS = [

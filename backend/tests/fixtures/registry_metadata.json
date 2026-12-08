@@ -1,0 +1,666 @@
+{
+  "note": "Public metadata snapshots retrieved 2026-12-09; unused metadata, abstracts and full text omitted. Offline contract/calibration fixtures, not live assertions about current status.",
+  "ordinary": {
+    "Crossref": {
+      "title": [
+        "CORE: A Global Aggregation Service for Open Access Papers"
+      ],
+      "DOI": "10.1038/s41597-023-02208-w",
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0000-0003-1161-7359",
+          "authenticated-orcid": false,
+          "given": "Petr",
+          "family": "Knoth",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0002-2730-1546",
+          "authenticated-orcid": false,
+          "given": "Drahomira",
+          "family": "Herrmannova",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Matteo",
+          "family": "Cancellieri",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Lucas",
+          "family": "Anastasiou",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Nancy",
+          "family": "Pontika",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Samuel",
+          "family": "Pearce",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Bikash",
+          "family": "Gyawali",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "David",
+          "family": "Pride",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "published": {
+        "date-parts": [
+          [
+            2023,
+            6,
+            7
+          ]
+        ]
+      },
+      "publisher": "Springer Science and Business Media LLC",
+      "container-title": [
+        "Scientific Data"
+      ],
+      "URL": "https://doi.org/10.1038/s41597-023-02208-w",
+      "is-referenced-by-count": 34
+    },
+    "OpenAlex": {
+      "id": "https://openalex.org/W4379768223",
+      "doi": "https://doi.org/10.1038/s41597-023-02208-w",
+      "title": "CORE: A Global Aggregation Service for Open Access Papers",
+      "display_name": "CORE: A Global Aggregation Service for Open Access Papers",
+      "publication_year": 2023,
+      "cited_by_count": 84,
+      "primary_location": {
+        "source": {
+          "display_name": "Scientific Data"
+        }
+      },
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Petr Knoth"
+          }
+        },
+        {
+          "author": {
+            "display_name": "Drahom\u00edra Herrmannov\u00e1"
+          }
+        },
+        {
+          "author": {
+            "display_name": "Matteo Cancellieri"
+          }
+        },
+        {
+          "author": {
+            "display_name": "Lucas Anastasiou"
+          }
+        },
+        {
+          "author": {
+            "display_name": "Nancy Pontika"
+          }
+        },
+        {
+          "author": {
+            "display_name": "Samuel Pearce"
+          }
+        },
+        {
+          "author": {
+            "display_name": "Bikash Gyawali"
+          }
+        },
+        {
+          "author": {
+            "display_name": "David Pride"
+          }
+        }
+      ],
+      "open_access": {
+        "is_oa": true,
+        "oa_status": "gold",
+        "oa_url": "https://www.nature.com/articles/s41597-023-02208-w.pdf",
+        "any_repository_has_fulltext": true
+      },
+      "is_retracted": false,
+      "locations": [
+        {
+          "source": {
+            "display_name": "Scientific Data",
+            "type": "journal"
+          }
+        },
+        {
+          "source": {
+            "display_name": "PubMed Central",
+            "type": "repository"
+          }
+        },
+        {
+          "source": {
+            "display_name": "PubMed",
+            "type": "repository"
+          }
+        },
+        {
+          "source": {
+            "display_name": "Open Research Online (The Open University)",
+            "type": "repository"
+          }
+        },
+        {
+          "source": {
+            "display_name": "Open Research Online (The Open University)",
+            "type": "repository"
+          }
+        },
+        {
+          "source": {
+            "display_name": "DOAJ (DOAJ: Directory of Open Access Journals)",
+            "type": "repository"
+          }
+        },
+        {
+          "source": {
+            "display_name": "OSTI OAI (U.S. Department of Energy Office of Scientific and Technical Information)",
+            "type": "repository"
+          }
+        }
+      ]
+    },
+    "OpenAIRE": {
+      "header": {
+        "dri:objIdentifier": {
+          "$": "doi_dedup___::1b7ba54ec2be5f880d31b739759b949e"
+        }
+      },
+      "metadata": {
+        "oaf:entity": {
+          "oaf:result": {
+            "title": [
+              {
+                "@classid": "main title",
+                "@classname": "main title",
+                "@schemeid": "dnet:dataCite_title",
+                "@schemename": "dnet:dataCite_title",
+                "$": "CORE: A Global Aggregation Service for Open Access Papers"
+              },
+              {
+                "@classid": "main title",
+                "@classname": "main title",
+                "@schemeid": "dnet:dataCite_title",
+                "@schemename": "dnet:dataCite_title",
+                "@inferred": false,
+                "@provenanceaction": "sysimport:actionset",
+                "@trust": "0.9",
+                "$": "CORE: A Global Aggregation Service for Open Access Papers."
+              }
+            ],
+            "pid": [
+              {
+                "@classid": "doi",
+                "@classname": "Digital Object Identifier",
+                "@schemeid": "dnet:pid_types",
+                "@schemename": "dnet:pid_types",
+                "$": "10.1038/s41597-023-02208-w"
+              },
+              {
+                "@classid": "pmid",
+                "@classname": "PubMed ID",
+                "@schemeid": "dnet:pid_types",
+                "@schemename": "dnet:pid_types",
+                "@inferred": false,
+                "@provenanceaction": "sysimport:actionset",
+                "@trust": "0.9",
+                "$": 37286585
+              },
+              {
+                "@classid": "pmc",
+                "@classname": "PubMed Central ID",
+                "@schemeid": "dnet:pid_types",
+                "@schemename": "dnet:pid_types",
+                "@inferred": false,
+                "@provenanceaction": "sysimport:actionset",
+                "@trust": "0.9",
+                "$": "PMC10247729"
+              }
+            ],
+            "creator": [
+              {
+                "@rank": "1",
+                "@name": "Petr",
+                "@surname": "Knoth",
+                "@orcid_pending": "0000-0003-1161-7359",
+                "$": "Petr Knoth"
+              },
+              {
+                "@rank": "2",
+                "@name": "Drahomira",
+                "@surname": "Herrmannova",
+                "@orcid": "0000-0002-2730-1546",
+                "$": "Drahomira Herrmannova"
+              },
+              {
+                "@rank": "3",
+                "@name": "Matteo",
+                "@surname": "Cancellieri",
+                "@orcid": "0000-0002-9558-9772",
+                "$": "Matteo Cancellieri"
+              },
+              {
+                "@rank": "4",
+                "@name": "Lucas",
+                "@surname": "Anastasiou",
+                "@orcid": "0000-0002-1587-5104",
+                "$": "Lucas Anastasiou"
+              },
+              {
+                "@rank": "5",
+                "@name": "Nancy",
+                "@surname": "Pontika",
+                "@orcid_pending": "0000-0002-2091-0402",
+                "$": "Nancy Pontika"
+              },
+              {
+                "@rank": "6",
+                "@name": "Samuel",
+                "@surname": "Pearce",
+                "$": "Samuel Pearce"
+              },
+              {
+                "@rank": "7",
+                "@name": "Bikash",
+                "@surname": "Gyawali",
+                "$": "Bikash Gyawali"
+              },
+              {
+                "@rank": "8",
+                "@name": "David",
+                "@surname": "Pride",
+                "@orcid": "0000-0002-7162-7252",
+                "$": "David Pride"
+              }
+            ],
+            "dateofacceptance": {
+              "$": "2023-06-07"
+            },
+            "publisher": {
+              "$": "Springer Science and Business Media LLC"
+            },
+            "journal": {
+              "@eissn": "2052-4463",
+              "@vol": "10",
+              "$": "Scientific Data"
+            },
+            "bestaccessright": {
+              "@classid": "OPEN",
+              "@classname": "Open Access",
+              "@schemeid": "dnet:access_modes",
+              "@schemename": "dnet:access_modes"
+            },
+            "collectedfrom": [
+              {
+                "@name": "DOAJ",
+                "@id": "driver______::bee53aa31dc2cbb538c10c2b65fa5824"
+              },
+              {
+                "@name": "Crossref",
+                "@id": "openaire____::081b82f96300b6a6e3d282bad31cb6e2"
+              },
+              {
+                "@name": "Europe PubMed Central",
+                "@id": "opendoar____::8b6dd7db9af49e67306feb59a8bdc52c"
+              },
+              {
+                "@name": "PubMed Central",
+                "@id": "opendoar____::eda80a3d5b344bc40f3bc04f65b7a357"
+              }
+            ],
+            "children": {
+              "result": [
+                {
+                  "instance": {
+                    "hostedby": {
+                      "@name": "Unknown Repository",
+                      "@id": "openaire____::55045bd2a65019fd8e6741a755395c8c"
+                    }
+                  }
+                },
+                {
+                  "instance": {
+                    "hostedby": {
+                      "@name": "Unknown Repository",
+                      "@id": "openaire____::55045bd2a65019fd8e6741a755395c8c"
+                    }
+                  }
+                },
+                {
+                  "instance": {
+                    "hostedby": {
+                      "@name": "PubMed Central",
+                      "@id": "opendoar____::eda80a3d5b344bc40f3bc04f65b7a357"
+                    }
+                  }
+                },
+                {
+                  "instance": {
+                    "hostedby": {
+                      "@name": "Unknown Repository",
+                      "@id": "openaire____::55045bd2a65019fd8e6741a755395c8c"
+                    }
+                  }
+                }
+              ]
+            },
+            "rels": {
+              "rel": [
+                {
+                  "to": {
+                    "@class": "isProducedBy",
+                    "@scheme": "dnet:result_project_relations",
+                    "@type": "project",
+                    "$": "corda__h2020::7d4c0a600ade2a93e48020ddc7f048b4"
+                  },
+                  "title": {
+                    "$": "The European Open Science Cloud for Research Pilot Project."
+                  },
+                  "@inferred": true
+                },
+                {
+                  "to": {
+                    "@class": "isProducedBy",
+                    "@scheme": "dnet:result_project_relations",
+                    "@type": "project",
+                    "$": "corda__h2020::96fb3e2f229d168d8debff642da430d5"
+                  },
+                  "title": {
+                    "$": "Open Mining INfrastructure for TExt and Data"
+                  },
+                  "@inferred": true
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "retracted": {
+    "title": [
+      "RETRACTED: Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children"
+    ],
+    "DOI": "10.1016/s0140-6736(97)11096-0",
+    "author": [
+      {
+        "given": "AJ",
+        "family": "Wakefield",
+        "sequence": "first",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      },
+      {
+        "given": "SH",
+        "family": "Murch",
+        "sequence": "additional",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      },
+      {
+        "given": "A",
+        "family": "Anthony",
+        "sequence": "additional",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      },
+      {
+        "given": "J",
+        "family": "Linnell",
+        "sequence": "additional",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      },
+      {
+        "given": "DM",
+        "family": "Casson",
+        "sequence": "additional",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      },
+      {
+        "given": "M",
+        "family": "Malik",
+        "sequence": "additional",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      },
+      {
+        "given": "M",
+        "family": "Berelowitz",
+        "sequence": "additional",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      },
+      {
+        "given": "AP",
+        "family": "Dhillon",
+        "sequence": "additional",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      },
+      {
+        "given": "MA",
+        "family": "Thomson",
+        "sequence": "additional",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      },
+      {
+        "given": "P",
+        "family": "Harvey",
+        "sequence": "additional",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      },
+      {
+        "given": "A",
+        "family": "Valentine",
+        "sequence": "additional",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      },
+      {
+        "given": "SE",
+        "family": "Davies",
+        "sequence": "additional",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      },
+      {
+        "given": "JA",
+        "family": "Walker-Smith",
+        "sequence": "additional",
+        "affiliation": [],
+        "role": [
+          {
+            "vocabulary": "crossref",
+            "role": "author"
+          }
+        ]
+      }
+    ],
+    "published": {
+      "date-parts": [
+        [
+          1998,
+          2
+        ]
+      ]
+    },
+    "publisher": "Elsevier BV",
+    "container-title": [
+      "The Lancet"
+    ],
+    "URL": "https://doi.org/10.1016/s0140-6736(97)11096-0",
+    "is-referenced-by-count": 2057,
+    "updated-by": [
+      {
+        "DOI": "10.1016/s0140-6736(04)15715-2",
+        "type": "correction",
+        "label": "Correction",
+        "source": "retraction-watch",
+        "updated": {
+          "date-parts": [
+            [
+              2004,
+              3,
+              6
+            ]
+          ],
+          "date-time": "2004-03-06T00:00:00Z",
+          "timestamp": 1078531200000
+        },
+        "record-id": "17269"
+      },
+      {
+        "DOI": "10.1016/s0140-6736(10)60175-4",
+        "type": "retraction",
+        "label": "Retraction",
+        "source": "retraction-watch",
+        "updated": {
+          "date-parts": [
+            [
+              2010,
+              2,
+              6
+            ]
+          ],
+          "date-time": "2010-02-06T00:00:00Z",
+          "timestamp": 1265414400000
+        },
+        "record-id": "4036"
+      }
+    ]
+  }
+}

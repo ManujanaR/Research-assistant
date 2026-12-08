@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     credibility_cache_dir: str = Field(
         default=".cache/credibility", alias="CREDIBILITY_CACHE_DIR"
     )
+    openalex_api_key: str = Field(default="", alias="OPENALEX_API_KEY", repr=False)
+    semantic_scholar_api_key: str = Field(
+        default="", alias="SEMANTIC_SCHOLAR_API_KEY", repr=False
+    )
+    core_api_key: str = Field(default="", alias="CORE_API_KEY", repr=False)
     matrix_cache_dir: str = Field(
         default=".cache/literature_matrix", alias="MATRIX_CACHE_DIR"
     )

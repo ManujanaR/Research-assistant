@@ -1,6 +1,6 @@
 # Research Assistant
 
-A full-stack research assistant application designed for researchers, scientists, and engineers. Upload one to five academic papers per workspace, receive per-paper structured summaries, evaluate academic credibility metrics, inspect documents via an integrated PDF viewer, export single-paper or workspace reports to Microsoft Word (`.docx`), and converse through an interactive natural-language chat interface grounded in the selected papers with document- and page-level citations.
+A full-stack research assistant application designed for researchers, scientists, and engineers. Upload one to five academic papers per workspace, receive per-paper structured summaries, inspect publication and reporting signals, inspect documents via an integrated PDF viewer, export single-paper or workspace reports to Microsoft Word (`.docx`), and converse through an interactive natural-language chat interface grounded in the selected papers with document- and page-level citations.
 
 [![Specification](https://img.shields.io/badge/Docs-Specification-blue)](docs/spec.md)
 [![Architecture Design](https://img.shields.io/badge/Docs-Architecture%20Design-green)](docs/design.md)
@@ -65,7 +65,7 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 - **Interactive Persona Modes**: **Reader Mode** stays strictly evidence-based, while **Author Mode** separates explicit limitations from clearly labeled, document-grounded critique and requirements gaps.
 - **Multi-Paper Workspaces**: Upload 1–5 papers, select the exact chat scope, compare related or unrelated work safely, and retain paper identity in every citation and workspace export.
 - **Editable Word Export (`.docx`)**: One-click A4 literature-review reports with readable paper sections, metadata tables, structured summaries, scoped Q&A transcripts, citations, and numbered pages.
-- **Academic Credibility Scoring**: Real-time bibliometric verification (h-index, citation count, open access status) queried strictly by title/DOI via OpenAlex.
+- **Publication & Reporting Signals**: Source-labelled identity, publication updates, citations, and reporting evidence from academic registries.
 - **Built-in PDF Viewer**: Side-by-side reading of the original paper in a responsive drawer with automated memory cleanup.
 - **KaTeX Math Notation**: Native inline (`\(...\)`) and display block (`\[...\]`) LaTeX rendering across summary cards and chat messages.
 - **Strict Content Security**: Zero stored XSS via safe markdown rendering without raw HTML execution.
@@ -78,22 +78,17 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 
 ---
 
-## Document Credibility Scoring
+## Publication & Reporting Signals
 
-The application computes an objective 100-point credibility score (plus up to 5 bonus points for reproducibility) to evaluate paper reliability:
+Verification runs in the background, showing partial results as registries finish. Crossref checks publication identity and recorded updates; OpenAlex adds indexing, citation and open-access context; Semantic Scholar adds source-labelled citation evidence; OpenAIRE adds repository and research-resource relationships; CORE adds repository records. The card and Word reports show dated evidence instead of a composite credibility score.
 
-| Dimension | Max Points | Evaluation Criteria |
-| :--- | :---: | :--- |
-| **Venue & Indexing** | **35 pts** | Verified indexing record in the OpenAlex academic registry with $\ge 85\%$ title match. |
-| **Citation Impact** | **25 pts** | Citation volume normalized by publication recency (recent papers receive a fair baseline). |
-| **Reference Density** | **20 pts** | Bibliography breadth and citation depth ($\ge 20$ references = 20 pts, 10–19 = 15 pts). |
-| **Academic Affiliation** | **10 pts** | Author affiliation verified via OpenAlex institutional records or `.edu` / `.ac.*` / `.gov` front-matter markers. |
-| **Structural Rigor** | **10 pts** | Detection of standard scientific sections (*Introduction*, *Methodology*, *Results*, *Conclusion*). |
-| **Open Science Bonus** | **+5 pts** | Reproducibility bonus for linked open artifacts (GitHub repositories, Zenodo/HuggingFace datasets). |
+DOI lookups take priority. When no DOI is available, strict full-title agreement and available author/year checks are required. A validated DOI discovered by a later registry triggers one bounded backfill pass for earlier title misses/conflicts. Conflicting candidates are displayed as warnings and never counted as matched evidence. Citation counts remain separate by provider. Corrections are distinguished from retractions. No recorded update is not proof of absence.
 
-> 🔒 **Privacy Guarantee**: Credibility checks query OpenAlex strictly by extracted paper title or DOI string. Document body text, chunk embeddings, chat history, and user identities are never transmitted to external services.
+Set optional backend `OPENALEX_API_KEY` for additional capacity. `SEMANTIC_SCHOLAR_API_KEY` and `CORE_API_KEY` enable those integrations; without keys they show **Not configured**, not a negative judgment. Crossref and OpenAIRE use public endpoints. API access remains subject to each provider's current terms and quotas. The app identifies itself with its service User-Agent; it does not send contact email. Production operators should arrange appropriate registry access for their traffic.
 
----
+Only title/DOI search data leaves the app for these checks; no PDF, abstract, chunks, chat, account identity or workspace data is transmitted. Returned full text is discarded and record links are never fetched. Responses/misses are cached for 24 hours, requests time out after five seconds, retries are bounded, and rate limits/repeated failures trigger cooldowns. Pacing/circuit state is per backend worker; multi-worker deployments must coordinate limits before scaling.
+
+Existing saved checks remain readable without a database migration. Re-upload a paper to refresh an older snapshot. Missing records mean **not verified**, not untrustworthy. Registry metadata and local reporting detection cannot establish scientific correctness. Legacy numeric API fields remain for compatibility and are not displayed as a reliability measure.
 
 ## Tech Stack
 

@@ -28,7 +28,7 @@ async def get_document_credibility(
     db: Annotated[Session, Depends(get_db)],
     chroma_client: Annotated[ClientAPI, Depends(get_chroma_client)],
 ) -> CredibilityResponse:
-    """Retrieve document credibility score, external database check, and reporting signals."""
+    """Retrieve completed or partial publication and reporting evidence."""
     # Step 1: Pre-checks (Ownership & 404)
     if not is_owner(doc_hash, current_user.id, db=db):
         raise HTTPException(
@@ -49,7 +49,7 @@ async def get_document_credibility(
         .first()
     )
 
-    if not record or record.status == "processing":
+    if not record:
         return CredibilityResponse(
             status="processing",
             external_check="skipped",
@@ -72,5 +72,5 @@ async def get_document_credibility(
         badge_label=record.badge_label,
         badge_variant=record.badge_variant,
         signals=signals,
-        disclaimer=record.disclaimer,
+        disclaimer=CredibilityResponse().disclaimer,
     )

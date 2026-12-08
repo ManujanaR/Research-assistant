@@ -271,10 +271,10 @@ def test_document_metrics_table_structure_and_payload_labels(
     assert LABEL_SIG_SCORE in all_table_text
 
     # Exact payload strings
-    assert "Unverified" in all_table_text
-    assert "Recent baseline" in all_table_text
+    assert "Not verified" in all_table_text
+    assert "Not verified" in all_table_text
     assert "No academic domain" in all_table_text
-    assert "/ 100" in all_table_text
+    assert "/ 100" not in all_table_text
 
 
 def test_executive_breakdown_five_blocks_and_bullets(
@@ -458,9 +458,15 @@ def test_researcher_annotations_follow_up_actions_deterministic() -> None:
     doc_v = docx.Document(io.BytesIO(docx_bytes_verified))
     all_texts_v = _get_all_document_texts(doc_v)
     action_text_v = next(
-        t for t in all_texts_v if "All initial credibility indicators verified" in t
+        t
+        for t in all_texts_v
+        if "Review the registry evidence and assess the research methods and findings"
+        in t
     )
-    assert "1. All initial credibility indicators verified." in action_text_v
+    assert (
+        "1. Review the registry evidence and assess the research methods and findings."
+        in action_text_v
+    )
 
 
 def test_markup_stored_as_literal_plain_text(
