@@ -57,6 +57,7 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 - **Single PDF Upload & Ingestion**: Fast PDF parsing via PyMuPDF with SHA-256 deduplication, 20MB limit, and automatic OCR fallback for scanned documents.
 - **Structured 5-Section Summary**: Generates *Title/Abstract*, *Problem*, *Methodology*, *Results*, and *Conclusion* with strict Pydantic validation and persistent disk caching.
 - **Cross-Section Comparison & Dual-Pass Retrieval**: Answers comparative queries (e.g. Abstract vs. Results) using structured intent classification and dual-pass chunk retrieval.
+- **Bounded Multi-Agent Analysis**: Complex comparison and multi-paper questions pass through coordinator, analyst, and evidence-verifier roles before the final streamed answer; ordinary questions keep the faster single-pass RAG path.
 - **Interactive Persona Modes**: **Reader Mode** stays strictly evidence-based, while **Author Mode** separates explicit limitations from clearly labeled, document-grounded critique and requirements gaps.
 - **Multi-Paper Workspaces**: Upload 1–5 papers, select the exact chat scope, compare related or unrelated work safely, and retain paper identity in every citation and workspace export.
 - **Editable Word Export (`.docx`)**: One-click A4 literature-review reports with readable paper sections, metadata tables, structured summaries, scoped Q&A transcripts, citations, and numbered pages.

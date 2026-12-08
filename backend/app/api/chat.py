@@ -37,6 +37,7 @@ from app.services.qa import (
     retrieve_multi_section,
     stream_chat_response,
 )
+from app.services.research_agents import analyze_and_verify
 
 logger = logging.getLogger(__name__)
 
@@ -406,12 +407,20 @@ async def chat(
     sources = extract_sources(
         context_chunks, question=request.message, max_sources=max_relevant
     )
+    verified_analysis = ""
+    if classification.is_comparative or len(doc_hashes) > 1:
+        verified_analysis = await analyze_and_verify(
+            question=request.message,
+            chunks=context_chunks,
+            client=llm_client,
+        )
     messages = assemble_chat_messages(
         question=request.message,
         history=request.history,
         chunks=context_chunks,
         metadata=metadata_dict,
         persona=request.persona,
+        verified_analysis=verified_analysis,
     )
 
     return StreamingResponse(
