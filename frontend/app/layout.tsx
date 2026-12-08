@@ -41,17 +41,14 @@ export default function RootLayout({
         <header className="h-14 sm:h-16 border-b border-border-subtle bg-surface-panel flex-shrink-0 z-10 shadow-sm transition-colors duration-150">
           <div className="w-full px-3 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-2 min-w-0">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-lg sm:text-xl font-bold tracking-tight text-blue-600 dark:text-accent-blue">
+              <span className="truncate text-base sm:text-xl font-bold tracking-tight text-blue-600 dark:text-accent-blue">
                 Research{" "}
-                <span className="hidden sm:inline font-medium text-slate-700 dark:text-text-primary">
+                <span className="font-medium text-slate-700 dark:text-text-primary">
                   Assistant
                 </span>
               </span>
             </div>
             <div data-testid="top-bar-actions" className="flex shrink-0 items-center gap-1.5">
-              <span className="hidden lg:inline-flex text-xs font-medium px-2.5 py-1 bg-surface-pill text-blue-700 dark:text-accent-blue rounded-full border border-border-subtle">
-                Grounded AI
-              </span>
               <ThemeToggle />
             </div>
           </div>

@@ -23,6 +23,7 @@ export function AuthPanel({ onSuccess, initialMode = "signin" }: AuthPanelProps)
   const [preferredLanguage, setPreferredLanguage] = useState<PreferredLanguage | "">("");
   const [signupStep, setSignupStep] = useState<1 | 2>(1);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -39,6 +40,8 @@ export function AuthPanel({ onSuccess, initialMode = "signin" }: AuthPanelProps)
     setError(null);
     setPassword("");
     setConfirmPassword("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
     setSignupStep(1);
   };
 
@@ -66,6 +69,9 @@ export function AuthPanel({ onSuccess, initialMode = "signin" }: AuthPanelProps)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const submitter = (e.nativeEvent as SubmitEvent).submitter;
+    const skipResearchProfile =
+      submitter instanceof HTMLButtonElement && submitter.value === "skip-profile";
 
     // Client-side validations
     if (mode === "signup") {
@@ -86,7 +92,7 @@ export function AuthPanel({ onSuccess, initialMode = "signin" }: AuthPanelProps)
         return;
       }
       const researchInterests = interests.split(",").map((item) => item.trim()).filter(Boolean);
-      if (researchInterests.length > 5 || researchInterests.some((item) => item.length > 40)) {
+      if (!skipResearchProfile && (researchInterests.length > 5 || researchInterests.some((item) => item.length > 40))) {
         setAndFocusError("Add up to five research interests, each 40 characters or fewer.");
         return;
       }
@@ -101,10 +107,12 @@ export function AuthPanel({ onSuccess, initialMode = "signin" }: AuthPanelProps)
       } else {
         const user = await signUp(email, password, {
           display_name: displayName.trim(),
-          role: role || null,
-          institution: institution.trim() || null,
-          research_interests: interests.split(",").map((item) => item.trim()).filter(Boolean),
-          preferred_language: preferredLanguage || null,
+          role: skipResearchProfile ? null : role || null,
+          institution: skipResearchProfile ? null : institution.trim() || null,
+          research_interests: skipResearchProfile
+            ? []
+            : interests.split(",").map((item) => item.trim()).filter(Boolean),
+          preferred_language: skipResearchProfile ? null : preferredLanguage || null,
         });
         onSuccess(user);
       }
@@ -134,28 +142,27 @@ export function AuthPanel({ onSuccess, initialMode = "signin" }: AuthPanelProps)
   return (
     <div
       data-testid="auth-page"
-      className="min-h-full w-full flex flex-col items-center justify-center p-4 sm:p-6 bg-bg-base text-text-primary transition-colors"
+      className="h-full w-full overflow-y-auto bg-bg-base px-4 py-8 text-text-primary transition-colors sm:py-12 lg:py-16"
     >
-      {/* Brand logo header above card */}
-      <div className="flex items-center justify-center gap-2 mb-6 select-none">
-        <span className="text-2xl sm:text-3xl font-bold tracking-tight text-blue-600 dark:text-accent-blue">
-          Research
-        </span>
-        <span className="text-2xl sm:text-3xl font-medium text-slate-700 dark:text-text-primary">
-          Assistant
-        </span>
-      </div>
-
-      {/* Centred Card container */}
       <div
         data-testid="auth-card"
-        className="w-full max-w-md rounded-2xl bg-surface-panel border border-border-subtle shadow-xl p-6 sm:p-8 transition-colors"
+        className="mx-auto w-full max-w-md rounded-2xl border border-border-subtle bg-surface-panel p-5 shadow-xl transition-colors sm:p-8"
       >
+        <div className="mb-6">
+          <h1 className="text-xl font-semibold text-text-primary">
+            {mode === "signin" ? "Welcome back" : "Create your account"}
+          </h1>
+          <p className="mt-1 text-sm text-text-secondary">
+            {mode === "signin"
+              ? "Sign in to continue your research workspace."
+              : "Save your papers, conversations, and research history."}
+          </p>
+        </div>
         {/* ARIA TabList */}
         <div
           role="tablist"
           aria-label="Authentication tabs"
-          className="flex border-b border-border-subtle mb-6 gap-2"
+          className="mb-6 flex gap-2 border-b border-border-subtle"
         >
           <button
             ref={tabSignInRef}
@@ -170,7 +177,7 @@ export function AuthPanel({ onSuccess, initialMode = "signin" }: AuthPanelProps)
             className={`flex-1 pb-3 text-sm font-semibold border-b-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-t ${
               mode === "signin"
                 ? "border-blue-600 dark:border-accent-blue text-blue-600 dark:text-accent-blue"
-                : "border-transparent text-text-muted hover:text-text-primary"
+                : "border-transparent text-text-secondary hover:text-text-primary"
             }`}
           >
             Sign in
@@ -188,7 +195,7 @@ export function AuthPanel({ onSuccess, initialMode = "signin" }: AuthPanelProps)
             className={`flex-1 pb-3 text-sm font-semibold border-b-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-t ${
               mode === "signup"
                 ? "border-blue-600 dark:border-accent-blue text-blue-600 dark:text-accent-blue"
-                : "border-transparent text-text-muted hover:text-text-primary"
+                : "border-transparent text-text-secondary hover:text-text-primary"
             }`}
           >
             Sign up
@@ -204,6 +211,21 @@ export function AuthPanel({ onSuccess, initialMode = "signin" }: AuthPanelProps)
           noValidate
           className="flex flex-col gap-4"
         >
+          {mode === "signup" && (
+            <div className="rounded-xl bg-surface-elevated px-3 py-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-blue-600 dark:text-accent-blue">
+                Step {signupStep} of 2
+              </p>
+              <p className="mt-0.5 text-sm font-medium">
+                {signupStep === 1 ? "Account details" : "Research profile"}
+              </p>
+              <p className="text-xs text-text-secondary">
+                {signupStep === 1
+                  ? "Set up your secure account."
+                  : "Optional — personalize your research experience."}
+              </p>
+            </div>
+          )}
           {mode === "signup" && (
             <div className={signupStep === 2 ? "hidden" : "flex flex-col gap-1.5"}>
               <label htmlFor="auth-display-name" className="text-xs sm:text-sm font-medium text-text-primary">Display name</label>
@@ -258,9 +280,10 @@ export function AuthPanel({ onSuccess, initialMode = "signin" }: AuthPanelProps)
                 type={showPassword ? "text" : "password"}
                 autoComplete={mode === "signin" ? "current-password" : "new-password"}
                 required value={password} onChange={(e) => setPassword(e.target.value)}
-                aria-describedby={error ? "auth-error" : undefined} placeholder="••••••••"
+                aria-describedby={mode === "signup" ? `${error ? "auth-error " : ""}password-requirements` : error ? "auth-error" : undefined} placeholder="••••••••"
                 className="w-full px-3.5 py-2.5 pr-11 rounded-xl border border-border-subtle bg-bg-base text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-colors"
               /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 px-3 text-text-muted">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div>
+            {mode === "signup" && <p id="password-requirements" className="text-xs text-text-secondary">Use at least 8 characters.</p>}
           </div>
 
           {/* Confirm password field (Sign up only) */}
@@ -272,19 +295,19 @@ export function AuthPanel({ onSuccess, initialMode = "signin" }: AuthPanelProps)
               >
                 Confirm password
               </label>
-              <input
-                ref={confirmPasswordInputRef}
-                id="auth-confirm-password"
-                data-testid="auth-confirm-password-input"
-                type="password"
-                autoComplete="new-password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                aria-describedby={error ? "auth-error" : undefined}
-                placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border-subtle bg-bg-base text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-colors"
-              />
+              <div className="relative"><input
+                  ref={confirmPasswordInputRef}
+                  id="auth-confirm-password"
+                  data-testid="auth-confirm-password-input"
+                  type={showConfirmPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  aria-describedby={error ? "auth-error" : undefined}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-border-subtle bg-bg-base px-3.5 py-2.5 pr-11 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500"
+                /><button type="button" onClick={() => setShowConfirmPassword((value) => !value)} aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"} className="absolute inset-y-0 right-0 px-3 text-text-muted">{showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div>
             </div>
           )}
 
@@ -316,40 +339,11 @@ export function AuthPanel({ onSuccess, initialMode = "signin" }: AuthPanelProps)
                 <span>{mode === "signin" ? "Signing in..." : "Creating account..."}</span>
               </>
             ) : (
-              <span>{mode === "signin" ? "Sign in" : signupStep === 1 ? "Continue" : "Create account"}</span>
+              <span>{mode === "signin" ? "Sign in" : signupStep === 1 ? "Continue to research profile" : "Create account"}</span>
             )}
           </button>
-          {mode === "signup" && signupStep === 2 && <div className="flex justify-between text-xs"><button type="button" onClick={() => setSignupStep(1)} className="font-medium text-blue-600 hover:underline">Back</button><button type="button" onClick={() => { setRole(""); setInstitution(""); setInterests(""); setPreferredLanguage(""); }} className="text-text-muted hover:underline">Clear optional fields</button></div>}
+          {mode === "signup" && signupStep === 2 && <div className="flex items-center justify-between gap-3 text-xs"><button type="button" onClick={() => setSignupStep(1)} className="font-medium text-blue-600 hover:underline">Back</button><button type="submit" value="skip-profile" disabled={isLoading} className="font-medium text-text-secondary hover:text-text-primary hover:underline disabled:opacity-50">Skip and create account</button></div>}
         </form>
-      </div>
-
-      {/* Link below card switching between tabs */}
-      <div className="mt-5 text-center text-xs sm:text-sm text-text-secondary">
-        {mode === "signin" ? (
-          <span>
-            Don&apos;t have an account?{" "}
-            <button
-              type="button"
-              data-testid="switch-to-signup-btn"
-              onClick={() => switchMode("signup")}
-              className="font-semibold text-blue-600 dark:text-accent-blue hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded px-1"
-            >
-              Sign up
-            </button>
-          </span>
-        ) : (
-          <span>
-            Already have an account?{" "}
-            <button
-              type="button"
-              data-testid="switch-to-signin-btn"
-              onClick={() => switchMode("signin")}
-              className="font-semibold text-blue-600 dark:text-accent-blue hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded px-1"
-            >
-              Sign in
-            </button>
-          </span>
-        )}
       </div>
     </div>
   );

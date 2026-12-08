@@ -1942,7 +1942,7 @@ describe("Frontend UI Components", () => {
         target: { value: "DifferentSecret456" },
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      fireEvent.click(screen.getByRole("button", { name: "Continue to research profile" }));
 
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toContain("Passwords do not match.");
@@ -2006,7 +2006,7 @@ describe("Frontend UI Components", () => {
         target: { value: "Mismatch123" },
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      fireEvent.click(screen.getByRole("button", { name: "Continue to research profile" }));
 
       const alert = await screen.findByRole("alert");
       await waitFor(() => {
@@ -2025,7 +2025,7 @@ describe("Frontend UI Components", () => {
       fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } });
       fireEvent.change(screen.getByLabelText("Password"), { target: { value: "SecretPassword123" } });
       fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "SecretPassword123" } });
-      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      fireEvent.click(screen.getByRole("button", { name: "Continue to research profile" }));
       fireEvent.change(screen.getByLabelText("Role"), { target: { value: "researcher" } });
       fireEvent.change(screen.getByLabelText("Research interests"), { target: { value: "AI, Education" } });
       fireEvent.click(screen.getByRole("button", { name: "Create account" }));
@@ -2037,6 +2037,31 @@ describe("Frontend UI Components", () => {
         research_interests: ["AI", "Education"],
       }));
       expect(signIn).not.toHaveBeenCalled();
+    });
+
+    it("can skip the optional research profile", async () => {
+      const user = { id: "user-2", email: "sam@example.com", display_name: "Sam" };
+      vi.mocked(signUp).mockResolvedValueOnce(user);
+      render(<AuthPanel onSuccess={vi.fn()} />);
+
+      fireEvent.click(screen.getByRole("tab", { name: "Sign up" }));
+      fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Sam" } });
+      fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sam@example.com" } });
+      fireEvent.change(screen.getByLabelText("Password"), { target: { value: "SecretPassword123" } });
+      fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "SecretPassword123" } });
+      fireEvent.click(screen.getByRole("button", { name: "Continue to research profile" }));
+      fireEvent.click(screen.getByRole("button", { name: "Skip and create account" }));
+
+      await waitFor(() => expect(signUp).toHaveBeenCalledWith(
+        "sam@example.com",
+        "SecretPassword123",
+        expect.objectContaining({
+          role: null,
+          institution: null,
+          research_interests: [],
+          preferred_language: null,
+        })
+      ));
     });
 
     it("the submit button is disabled while the request runs", async () => {
