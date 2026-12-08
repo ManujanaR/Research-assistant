@@ -1,5 +1,6 @@
 """Structured literature-matrix extraction and export."""
 
+import asyncio
 import csv
 import html
 import io
@@ -10,6 +11,7 @@ from docx import Document
 
 from app.core.config import get_settings
 from app.schemas.literature_matrix import LiteratureMatrixRow
+from app.services.observability import record_ai_stage, response_usage
 
 NOT_STATED = "Not stated in the paper."
 MATRIX_PROMPT = f"""Extract a literature-review matrix from the supplied research paper.
@@ -38,22 +40,30 @@ async def extract_matrix_row(
     text: str,
     client: Any,
 ) -> LiteratureMatrixRow:
-    response = await client.chat.completions.create(
-        model=get_settings().model_name,
-        messages=[
-            {"role": "system", "content": MATRIX_PROMPT},
-            {
-                "role": "user",
-                "content": (
-                    f"<PAPER_TEXT>\n{html.escape(text[:60_000], quote=False)}"
-                    "\n</PAPER_TEXT>"
-                ),
-            },
-        ],
-        response_format={"type": "json_object"},
-        temperature=0,
-        max_tokens=2500,
-    )
+    settings = get_settings()
+    with record_ai_stage(
+        "literature_matrix", input_chars=min(len(text), 60_000)
+    ) as metrics:
+        response = await asyncio.wait_for(
+            client.chat.completions.create(
+                model=settings.model_name,
+                messages=[
+                    {"role": "system", "content": MATRIX_PROMPT},
+                    {
+                        "role": "user",
+                        "content": (
+                            f"<PAPER_TEXT>\n{html.escape(text[:60_000], quote=False)}"
+                            "\n</PAPER_TEXT>"
+                        ),
+                    },
+                ],
+                response_format={"type": "json_object"},
+                temperature=0,
+                max_tokens=2500,
+            ),
+            timeout=settings.agent_timeout_seconds,
+        )
+        metrics.update(response_usage(response))
     values = json.loads(response.choices[0].message.content or "")
     return LiteratureMatrixRow(doc_hash=doc_hash, title=title, **values)
 

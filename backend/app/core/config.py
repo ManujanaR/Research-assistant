@@ -62,9 +62,16 @@ class Settings(BaseSettings):
     credibility_cache_dir: str = Field(
         default=".cache/credibility", alias="CREDIBILITY_CACHE_DIR"
     )
+    matrix_cache_dir: str = Field(
+        default=".cache/literature_matrix", alias="MATRIX_CACHE_DIR"
+    )
     chroma_dir: str = Field(default=".chroma", alias="CHROMA_DIR")
     ocr_enabled: bool = Field(default=True, alias="OCR_ENABLED")
     ocr_timeout_seconds: int = Field(default=120, gt=0, alias="OCR_TIMEOUT_SECONDS")
+    agent_timeout_seconds: int = Field(default=30, gt=0, alias="AGENT_TIMEOUT_SECONDS")
+    generation_rate_limit_per_minute: int = Field(
+        default=20, gt=0, alias="GENERATION_RATE_LIMIT_PER_MINUTE"
+    )
 
     environment: str = Field(default="development", alias="ENVIRONMENT")
     auth_secret_key: str = Field(default="", alias="AUTH_SECRET_KEY")
@@ -77,6 +84,7 @@ class Settings(BaseSettings):
         """Resolve directory paths relative to the backend folder and validate settings."""
         self.summary_cache_dir = _resolve_backend_path(self.summary_cache_dir)
         self.credibility_cache_dir = _resolve_backend_path(self.credibility_cache_dir)
+        self.matrix_cache_dir = _resolve_backend_path(self.matrix_cache_dir)
         self.chroma_dir = _resolve_backend_path(self.chroma_dir)
         self.database_url = _resolve_database_url(self.database_url)
         logger.info("Resolved SUMMARY_CACHE_DIR: %s", self.summary_cache_dir)

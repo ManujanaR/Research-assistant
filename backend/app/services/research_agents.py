@@ -1,5 +1,6 @@
 """Bounded analyst and verifier agents for complex paper questions."""
 
+import asyncio
 import html
 import json
 import logging
@@ -8,6 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import get_settings
+from app.services.observability import record_ai_stage, response_usage
 from app.services.qa import RetrievedChunk, format_retrieved_chunks
 
 logger = logging.getLogger(__name__)
@@ -62,6 +64,17 @@ class AnswerVerification(BaseModel):
     claims: list[ClaimCheck] = Field(default_factory=list, max_length=20)
 
 
+async def _create_completion(stage: str, client: Any, **kwargs: Any) -> Any:
+    settings = get_settings()
+    with record_ai_stage(stage) as metrics:
+        response = await asyncio.wait_for(
+            client.chat.completions.create(**kwargs),
+            timeout=settings.agent_timeout_seconds,
+        )
+        metrics.update(response_usage(response))
+        return response
+
+
 async def analyze_and_verify(
     question: str,
     chunks: list[RetrievedChunk],
@@ -74,7 +87,9 @@ async def analyze_and_verify(
     settings = get_settings()
     evidence = format_retrieved_chunks(chunks)
     try:
-        analysis_response = await client.chat.completions.create(
+        analysis_response = await _create_completion(
+            "analysis_agent",
+            client,
             model=settings.model_name,
             messages=[
                 {"role": "system", "content": ANALYST_PROMPT},
@@ -91,7 +106,9 @@ async def analyze_and_verify(
             json.loads(analysis_response.choices[0].message.content or "")
         ).analysis
 
-        verification_response = await client.chat.completions.create(
+        verification_response = await _create_completion(
+            "analysis_verifier",
+            client,
             model=settings.model_name,
             messages=[
                 {"role": "system", "content": VERIFIER_PROMPT},
@@ -132,7 +149,9 @@ async def verify_answer_claims(
         for index, chunk in enumerate(chunks, start=1)
     )
     try:
-        response = await client.chat.completions.create(
+        response = await _create_completion(
+            "answer_verifier",
+            client,
             model=get_settings().model_name,
             messages=[
                 {"role": "system", "content": ANSWER_VERIFIER_PROMPT},

@@ -30,9 +30,12 @@ jobs:
           pip install -r backend/requirements.txt
 
       - name: Run Backend Tests
+        timeout-minutes: 15
+        env:
+          PYTHONFAULTHANDLER: "1"
         run: |
           cd backend
-          pytest tests/ -v
+          pytest tests/ -v -o faulthandler_timeout=60
 
       - name: Lint and Format Backend
         run: |

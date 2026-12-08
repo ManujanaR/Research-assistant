@@ -14,6 +14,7 @@ from chromadb.api import ClientAPI
 from app.core.config import get_settings
 from app.schemas.chat import ChatMessage, ChatSource
 from app.services.cache import HEX_SHA256_PATTERN
+from app.services.observability import record_ai_stage
 
 logger = logging.getLogger(__name__)
 
@@ -647,30 +648,35 @@ async def stream_chat_response(
     """Stream chat response tokens, followed by sources and completion signal in SSE format."""
     settings = get_settings()
     try:
-        response_stream = await client.chat.completions.create(
-            model=settings.model_name,
-            messages=messages,
-            stream=True,
-        )
-        full_answer = ""
-        async for chunk in response_stream:
-            delta = None
-            if hasattr(chunk, "choices") and chunk.choices:
-                delta_obj = getattr(chunk.choices[0], "delta", None)
-                if delta_obj is not None:
-                    if isinstance(delta_obj, dict):
+        with record_ai_stage("answer_generation") as metrics:
+            response_stream = await asyncio.wait_for(
+                client.chat.completions.create(
+                    model=settings.model_name,
+                    messages=messages,
+                    stream=True,
+                ),
+                timeout=settings.agent_timeout_seconds,
+            )
+            full_answer = ""
+            async for chunk in response_stream:
+                delta = None
+                if hasattr(chunk, "choices") and chunk.choices:
+                    delta_obj = getattr(chunk.choices[0], "delta", None)
+                    if delta_obj is not None:
+                        if isinstance(delta_obj, dict):
+                            delta = delta_obj.get("content")
+                        else:
+                            delta = getattr(delta_obj, "content", None)
+                elif isinstance(chunk, dict):
+                    choices = chunk.get("choices", [])
+                    if choices:
+                        delta_obj = choices[0].get("delta", {})
                         delta = delta_obj.get("content")
-                    else:
-                        delta = getattr(delta_obj, "content", None)
-            elif isinstance(chunk, dict):
-                choices = chunk.get("choices", [])
-                if choices:
-                    delta_obj = choices[0].get("delta", {})
-                    delta = delta_obj.get("content")
 
-            if delta:
-                full_answer += delta
-                yield f"event: token\ndata: {json.dumps({'text': delta})}\n\n"
+                if delta:
+                    full_answer += delta
+                    yield f"event: token\ndata: {json.dumps({'text': delta})}\n\n"
+            metrics["output_chars"] = len(full_answer)
 
         if not should_send_sources(full_answer, sources, question=question):
             sources_payload: list[dict[str, Any]] = []

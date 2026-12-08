@@ -20,6 +20,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.chat import ChatRequest
 from app.services.classifier import classify_and_rewrite
+from app.services.generation_rate_limiter import generation_rate_limiter
 from app.services.metadata_service import get_document_metadata
 from app.services.ownership_service import is_owner
 from app.services.qa import (
@@ -69,6 +70,15 @@ async def chat(
         raise HTTPException(
             status_code=404,
             detail="Document not found. Upload the PDF first.",
+        )
+
+    settings = get_settings()
+    if not generation_rate_limiter.allow(
+        current_user.id, settings.generation_rate_limit_per_minute
+    ):
+        raise HTTPException(
+            status_code=429,
+            detail="Generation rate limit exceeded. Try again in a minute.",
         )
 
     # Step 2: Resolve document metadata
@@ -369,7 +379,6 @@ async def chat(
             detail=f"The AI provider returned an error (status {exc.status_code}). Check MODEL_NAME and EMBEDDING_MODEL in backend/.env.",
         ) from exc
 
-    settings = get_settings()
     if len(doc_hashes) == 1:
         title = str(document_metadata[0].get("title") or primary_hash[:8])[:500]
         for chunk in chunks:

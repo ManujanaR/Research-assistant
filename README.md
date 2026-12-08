@@ -61,6 +61,7 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 - **Claim–Evidence Verification**: Grounded answers receive a post-generation support check that maps material claims back to server-validated paper and page provenance and flags partial or unsupported claims.
 - **Persistent Research Workspaces**: User-scoped conversations, citations, and evidence checks survive refreshes in SQLite.
 - **Literature Review Matrix**: Compare problem, methodology, data, baselines, metrics, results, limitations, and reproducibility across selected papers, with CSV and DOCX export.
+- **Operational Guardrails**: Bounded agent calls, per-user generation limits, model-aware matrix caching, and privacy-safe latency/token metrics control cost without logging paper or chat content.
 - **Interactive Persona Modes**: **Reader Mode** stays strictly evidence-based, while **Author Mode** separates explicit limitations from clearly labeled, document-grounded critique and requirements gaps.
 - **Multi-Paper Workspaces**: Upload 1–5 papers, select the exact chat scope, compare related or unrelated work safely, and retain paper identity in every citation and workspace export.
 - **Editable Word Export (`.docx`)**: One-click A4 literature-review reports with readable paper sections, metadata tables, structured summaries, scoped Q&A transcripts, citations, and numbered pages.
