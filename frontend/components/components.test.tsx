@@ -1942,7 +1942,7 @@ describe("Frontend UI Components", () => {
         target: { value: "DifferentSecret456" },
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toContain("Passwords do not match.");
@@ -2006,12 +2006,37 @@ describe("Frontend UI Components", () => {
         target: { value: "Mismatch123" },
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
       const alert = await screen.findByRole("alert");
       await waitFor(() => {
         expect(document.activeElement).toBe(alert);
       });
+    });
+
+    it("creates an account with the optional research profile", async () => {
+      const user = { id: "user-1", email: "ada@example.com", display_name: "Ada" };
+      vi.mocked(signUp).mockResolvedValueOnce(user);
+      const onSuccess = vi.fn();
+      render(<AuthPanel onSuccess={onSuccess} />);
+
+      fireEvent.click(screen.getByRole("tab", { name: "Sign up" }));
+      fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Ada" } });
+      fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } });
+      fireEvent.change(screen.getByLabelText("Password"), { target: { value: "SecretPassword123" } });
+      fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "SecretPassword123" } });
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      fireEvent.change(screen.getByLabelText("Role"), { target: { value: "researcher" } });
+      fireEvent.change(screen.getByLabelText("Research interests"), { target: { value: "AI, Education" } });
+      fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+      await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(user));
+      expect(signUp).toHaveBeenCalledWith("ada@example.com", "SecretPassword123", expect.objectContaining({
+        display_name: "Ada",
+        role: "researcher",
+        research_interests: ["AI", "Education"],
+      }));
+      expect(signIn).not.toHaveBeenCalled();
     });
 
     it("the submit button is disabled while the request runs", async () => {
@@ -2155,7 +2180,10 @@ describe("Frontend UI Components", () => {
 
       await waitFor(() => {
         expect(onSaveMock).toHaveBeenCalledTimes(1);
-        expect(onSaveMock).toHaveBeenCalledWith("Grace Hopper");
+        expect(onSaveMock).toHaveBeenCalledWith(
+          "Grace Hopper",
+          expect.objectContaining({ display_name: "Grace Hopper" })
+        );
       });
     });
 

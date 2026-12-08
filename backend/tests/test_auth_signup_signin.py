@@ -72,6 +72,26 @@ def test_signup_returns_201_with_lowercase_email(client: TestClient) -> None:
     assert data["email"] == "researcher@example.com"
 
 
+def test_signup_creates_research_profile_and_session(client: TestClient) -> None:
+    response = client.post(
+        "/api/auth/signup",
+        json={
+            "email": "profile@example.com",
+            "password": "securepassword123",
+            "display_name": "Ada Researcher",
+            "role": "student",
+            "institution": "Example University",
+            "research_interests": ["AI", "Education"],
+            "preferred_language": "si",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["display_name"] == "Ada Researcher"
+    assert response.json()["research_interests"] == ["AI", "Education"]
+    assert client.get("/api/auth/profile").status_code == 200
+
+
 def test_uppercase_email_is_stored_in_lowercase(
     client: TestClient, test_db_session: tuple[Session, Engine, Any]
 ) -> None:

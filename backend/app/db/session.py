@@ -62,6 +62,18 @@ def run_migrations(target_engine: Engine | None = None) -> None:
                     )
                 )
                 logger.info("Migrated: added token_version column to users table.")
+            profile_columns = {
+                "role": "VARCHAR(40)",
+                "institution": "VARCHAR(120)",
+                "research_interests_json": "TEXT NOT NULL DEFAULT '[]'",
+                "preferred_language": "VARCHAR(10)",
+            }
+            for column, definition in profile_columns.items():
+                if column not in columns:
+                    conn.execute(
+                        text(f"ALTER TABLE users ADD COLUMN {column} {definition}")
+                    )
+                    logger.info("Migrated: added %s column to users table.", column)
             conn.commit()
 
         if "document_ownership" in table_names:

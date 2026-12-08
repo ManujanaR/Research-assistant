@@ -89,6 +89,42 @@ def test_profile_401_without_a_cookie(client: TestClient) -> None:
     assert resp.status_code == 401
 
 
+def test_research_profile_is_saved_and_returned(
+    client: TestClient, test_db_session: tuple[Session, Engine, Any]
+) -> None:
+    db, _, _ = test_db_session
+    create_user(db, email="research@example.com", password="password123")
+    client.post(
+        "/api/auth/signin",
+        json={"email": "research@example.com", "password": "password123"},
+    )
+
+    response = client.patch(
+        "/api/auth/profile",
+        json={
+            "display_name": "Ada Researcher",
+            "role": "researcher",
+            "institution": "Example University",
+            "research_interests": ["Machine learning", "Education"],
+            "preferred_language": "en",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": response.json()["id"],
+        "email": "research@example.com",
+        "display_name": "Ada Researcher",
+        "role": "researcher",
+        "institution": "Example University",
+        "research_interests": ["Machine learning", "Education"],
+        "preferred_language": "en",
+    }
+    renamed = client.patch("/api/auth/profile", json={"display_name": "Ada Updated"})
+    assert renamed.json()["role"] == "researcher"
+    assert renamed.json()["research_interests"] == ["Machine learning", "Education"]
+
+
 def test_name_set_trimmed_and_cleared(
     client: TestClient, test_db_session: tuple[Session, Engine, Any]
 ) -> None:
@@ -368,5 +404,9 @@ def test_migration_keeps_existing_users_working(tmp_path: Path) -> None:
         assert legacy_user.email == "legacy@example.com"
         assert legacy_user.display_name is None
         assert legacy_user.token_version == 0
+        assert legacy_user.role is None
+        assert legacy_user.institution is None
+        assert legacy_user.research_interests_json == "[]"
+        assert legacy_user.preferred_language is None
     finally:
         session.close()

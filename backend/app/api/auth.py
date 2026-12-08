@@ -1,6 +1,7 @@
 """Authentication API routes: sign-up, sign-in, session verification, and sign-out."""
 
 import asyncio
+import json
 import logging
 from typing import Annotated
 
@@ -24,8 +25,8 @@ from app.services.auth_service import (
     change_password,
     create_user,
     get_user_by_email,
-    update_display_name,
 )
+from app.services.auth_service import update_profile as update_user_profile
 from app.services.rate_limiter import login_rate_limiter
 from app.services.token_service import create_access_token
 
@@ -35,9 +36,25 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 COOKIE_NAME = "auth_token"
 
 
+def _profile_response(user: User) -> ProfileResponse:
+    try:
+        interests = json.loads(user.research_interests_json or "[]")
+    except (TypeError, json.JSONDecodeError):
+        interests = []
+    return ProfileResponse(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        role=user.role,
+        institution=user.institution,
+        research_interests=interests if isinstance(interests, list) else [],
+        preferred_language=user.preferred_language,
+    )
+
+
 @router.post(
     "/signup",
-    response_model=UserResponse,
+    response_model=ProfileResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Register a new user account",
 )
@@ -45,7 +62,7 @@ async def signup(
     request: SignUpRequest,
     response: Response,
     db: Annotated[Session, Depends(get_db)],
-) -> UserResponse:
+) -> ProfileResponse:
     """Create a new user account with hashed password and return the user profile with auth cookie."""
     existing_user = await asyncio.to_thread(get_user_by_email, db, request.email)
     if existing_user is not None:
@@ -54,7 +71,17 @@ async def signup(
             detail="An account with this email already exists.",
         )
 
-    user = await asyncio.to_thread(create_user, db, request.email, request.password)
+    user = await asyncio.to_thread(
+        create_user,
+        db,
+        request.email,
+        request.password,
+        request.display_name,
+        request.role,
+        request.institution,
+        request.research_interests,
+        request.preferred_language,
+    )
 
     settings = get_settings()
     token = create_access_token(
@@ -73,7 +100,7 @@ async def signup(
         path="/",
     )
 
-    return UserResponse(id=user.id, email=user.email)
+    return _profile_response(user)
 
 
 @router.post(
@@ -173,31 +200,32 @@ async def get_profile(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ProfileResponse:
     """Return profile including display name for user authenticated via session cookie."""
-    return ProfileResponse(
-        id=current_user.id,
-        email=current_user.email,
-        display_name=current_user.display_name,
-    )
+    return _profile_response(current_user)
 
 
 @router.patch(
     "/profile",
     response_model=ProfileResponse,
     status_code=status.HTTP_200_OK,
-    summary="Update display name for signed-in user",
+    summary="Update profile for signed-in user",
 )
 async def update_profile(
     request: UpdateProfileRequest,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> ProfileResponse:
-    """Update user display name with trimming and rule enforcement."""
-    updated_user = update_display_name(current_user, request.display_name, db=db)
-    return ProfileResponse(
-        id=updated_user.id,
-        email=updated_user.email,
-        display_name=updated_user.display_name,
+    """Update supplied personal and research profile fields."""
+    updated_user = update_user_profile(
+        current_user,
+        display_name=request.display_name,
+        role=request.role,
+        institution=request.institution,
+        research_interests=request.research_interests,
+        preferred_language=request.preferred_language,
+        fields=request.model_fields_set,
+        db=db,
     )
+    return _profile_response(updated_user)
 
 
 @router.post(

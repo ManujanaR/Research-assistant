@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Lock, LogOut, User as UserIcon, X } from "lucide-react";
 import { ProfileForm } from "./ProfileForm";
 import { ChangePasswordForm } from "./ChangePasswordForm";
-import { signOut, updateProfile, UserResponse } from "@/lib/api";
+import { ProfileUpdate, signOut, updateProfile, UserResponse } from "@/lib/api";
 
 export interface ProfileMenuProps {
   user: UserResponse;
@@ -145,13 +145,23 @@ export function ProfileMenu({ user, onUserUpdate, onSignOut, onBeforeSignOut }: 
     }
   };
 
-  const handleProfileSave = async (newName: string | null) => {
-    const updated = await updateProfile(newName);
+  const handleProfileSave = async (newName: string | null, profile?: ProfileUpdate) => {
+    const updated = await updateProfile(profile ?? {
+      display_name: newName,
+      role: user.role ?? null,
+      institution: user.institution ?? null,
+      research_interests: user.research_interests ?? [],
+      preferred_language: user.preferred_language ?? null,
+    });
     if (onUserUpdate) {
       onUserUpdate({
         id: updated.id,
         email: updated.email,
         display_name: updated.display_name,
+        role: updated.role,
+        institution: updated.institution,
+        research_interests: updated.research_interests,
+        preferred_language: updated.preferred_language,
       });
     }
     setActiveModal(null);
@@ -205,6 +215,7 @@ export function ProfileMenu({ user, onUserUpdate, onSignOut, onBeforeSignOut }: 
             >
               {user.email}
             </div>
+            {user.role && <div className="mt-1 text-xs capitalize text-text-muted">{user.role}</div>}
           </div>
 
           {/* Menu items */}
@@ -265,7 +276,7 @@ export function ProfileMenu({ user, onUserUpdate, onSignOut, onBeforeSignOut }: 
           aria-labelledby="edit-profile-title"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-surface-panel p-6 shadow-xl relative animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border-subtle bg-surface-panel p-6 shadow-xl relative animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-4 border-b border-border-subtle mb-4">
               <h2
                 id="edit-profile-title"
@@ -284,6 +295,13 @@ export function ProfileMenu({ user, onUserUpdate, onSignOut, onBeforeSignOut }: 
             </div>
             <ProfileForm
               initialDisplayName={user.display_name}
+              initialProfile={{
+                display_name: user.display_name ?? null,
+                role: user.role ?? null,
+                institution: user.institution ?? null,
+                research_interests: user.research_interests ?? [],
+                preferred_language: user.preferred_language ?? null,
+              }}
               onSave={handleProfileSave}
               onCancel={() => setActiveModal(null)}
             />

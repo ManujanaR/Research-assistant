@@ -72,7 +72,7 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 - **Universal Multilingual Q&A**: Answers in official native script, preserving English technical terms, with immutable fallback for ungrounded questions.
 - **Smart Intent Classification**: Distinguishes casual day-to-day chat, greetings, and off-topic trivia from paper inquiries, responding naturally without unnecessary vector searches or hallucinated citations.
 - **Natural-Language RAG Chat**: Context-aware query rewriting, cosine-distance filtered retrieval, and collapsible page-level citations.
-- **Authentication & User Data Isolation**: Secure email/password login with JWT in HttpOnly cookies, scoping documents and chats to each user in SQLite.
+- **Authentication & Research Profiles**: Two-step onboarding collects a display name plus optional role, institution, research interests, and preferred response language. Secure email/password login uses JWT in HttpOnly cookies, with documents and chats scoped to each user in SQLite.
 - **Crash & Restart Resilience**: Persistent disk-backed summaries and ChromaDB vector collections enable instant session recovery after server restarts.
 
 ---

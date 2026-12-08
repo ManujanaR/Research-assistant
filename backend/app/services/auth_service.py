@@ -1,3 +1,4 @@
+import json
 import logging
 
 import bcrypt
@@ -41,13 +42,27 @@ def get_user_by_email(db: Session, email: str) -> User | None:
     return db.query(User).filter(User.email == norm_email).first()
 
 
-def create_user(db: Session, email: str, password: str) -> User:
+def create_user(
+    db: Session,
+    email: str,
+    password: str,
+    display_name: str | None = None,
+    role: str | None = None,
+    institution: str | None = None,
+    research_interests: list[str] | None = None,
+    preferred_language: str | None = None,
+) -> User:
     """Create and persist a new user with bcrypt-hashed password."""
     norm_email = normalize_email(email)
     pw_hash = hash_password(password)
     user = User(
         email=norm_email,
         password_hash=pw_hash,
+        display_name=validate_display_name(display_name),
+        role=role,
+        institution=institution.strip() or None if institution else None,
+        research_interests_json=json.dumps(research_interests or []),
+        preferred_language=preferred_language,
     )
     db.add(user)
     try:
@@ -106,6 +121,33 @@ def update_display_name(
     if session is not None:
         session.commit()
         session.refresh(user)
+    return user
+
+
+def update_profile(
+    user: User,
+    *,
+    display_name: str | None,
+    role: str | None,
+    institution: str | None,
+    research_interests: list[str] | None,
+    preferred_language: str | None,
+    fields: set[str],
+    db: Session,
+) -> User:
+    """Update the complete editable research profile."""
+    if "display_name" in fields:
+        user.display_name = validate_display_name(display_name)
+    if "role" in fields:
+        user.role = role
+    if "institution" in fields:
+        user.institution = institution.strip() or None if institution else None
+    if "research_interests" in fields:
+        user.research_interests_json = json.dumps(research_interests or [])
+    if "preferred_language" in fields:
+        user.preferred_language = preferred_language
+    db.commit()
+    db.refresh(user)
     return user
 
 

@@ -1,20 +1,26 @@
 "use client";
 
 import React, { useState } from "react";
-import { ApiError } from "@/lib/api";
+import { ApiError, PreferredLanguage, ProfileUpdate, ResearchRole } from "@/lib/api";
 
 export interface ProfileFormProps {
   initialDisplayName?: string | null;
-  onSave: (name: string | null) => Promise<void> | void;
+  initialProfile?: Partial<ProfileUpdate>;
+  onSave: (name: string | null, profile?: ProfileUpdate) => Promise<void> | void;
   onCancel?: () => void;
 }
 
 export function ProfileForm({
   initialDisplayName,
+  initialProfile,
   onSave,
   onCancel,
 }: ProfileFormProps) {
   const [name, setName] = useState<string>(initialDisplayName ?? "");
+  const [role, setRole] = useState<ResearchRole | "">(initialProfile?.role ?? "");
+  const [institution, setInstitution] = useState(initialProfile?.institution ?? "");
+  const [interests, setInterests] = useState((initialProfile?.research_interests ?? []).join(", "));
+  const [language, setLanguage] = useState<PreferredLanguage | "">(initialProfile?.preferred_language ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
@@ -43,10 +49,22 @@ export function ProfileForm({
         return;
       }
     }
+    const researchInterests = interests.split(",").map((item) => item.trim()).filter(Boolean);
+    if (researchInterests.length > 5 || researchInterests.some((item) => item.length > 40)) {
+      setError("Add up to five research interests, each 40 characters or fewer.");
+      return;
+    }
 
     setIsSaving(true);
     try {
-      await onSave(trimmed.length > 0 ? trimmed : null);
+      const displayName = trimmed.length > 0 ? trimmed : null;
+      await onSave(displayName, {
+        display_name: displayName,
+        role: role || null,
+        institution: institution.trim() || null,
+        research_interests: researchInterests,
+        preferred_language: language || null,
+      });
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.detail);
@@ -105,6 +123,13 @@ export function ProfileForm({
           </div>
         )}
       </div>
+
+      <div className="border-t border-border-subtle pt-4"><h3 className="mb-3 text-sm font-semibold">Research profile</h3><div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1.5"><label htmlFor="profile-role" className="text-xs sm:text-sm font-medium">Role</label><select id="profile-role" value={role} onChange={(e) => setRole(e.target.value as ResearchRole | "")} className="rounded-xl border border-border-subtle bg-bg-base px-3 py-2 text-sm"><option value="">Not set</option><option value="student">Student</option><option value="researcher">Researcher</option><option value="lecturer">Lecturer</option><option value="professor">Professor</option><option value="industry">Industry professional</option><option value="other">Other</option></select></div>
+        <div className="flex flex-col gap-1.5"><label htmlFor="profile-institution" className="text-xs sm:text-sm font-medium">Institution or organization</label><input id="profile-institution" value={institution} onChange={(e) => setInstitution(e.target.value)} maxLength={120} className="rounded-xl border border-border-subtle bg-bg-base px-3 py-2 text-sm" /></div>
+        <div className="flex flex-col gap-1.5"><label htmlFor="profile-interests" className="text-xs sm:text-sm font-medium">Research interests</label><input id="profile-interests" value={interests} onChange={(e) => setInterests(e.target.value)} placeholder="Machine learning, education" className="rounded-xl border border-border-subtle bg-bg-base px-3 py-2 text-sm" /></div>
+        <div className="flex flex-col gap-1.5"><label htmlFor="profile-language" className="text-xs sm:text-sm font-medium">Preferred response language</label><select id="profile-language" value={language} onChange={(e) => setLanguage(e.target.value as PreferredLanguage | "")} className="rounded-xl border border-border-subtle bg-bg-base px-3 py-2 text-sm"><option value="">Automatic</option><option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option></select></div>
+      </div></div>
 
       <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border-subtle">
         {onCancel && (

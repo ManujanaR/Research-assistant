@@ -108,12 +108,29 @@ export interface UserResponse {
   id: string;
   email: string;
   display_name?: string | null;
+  role?: ResearchRole | null;
+  institution?: string | null;
+  research_interests?: string[];
+  preferred_language?: PreferredLanguage | null;
 }
 
-export interface ProfileResponse {
-  id: string;
-  email: string;
+export type ResearchRole = "student" | "researcher" | "lecturer" | "professor" | "industry" | "other";
+export type PreferredLanguage = "en" | "si" | "ta";
+
+export interface ProfileResponse extends UserResponse {
   display_name: string | null;
+  role: ResearchRole | null;
+  institution: string | null;
+  research_interests: string[];
+  preferred_language: PreferredLanguage | null;
+}
+
+export interface ProfileUpdate {
+  display_name: string | null;
+  role: ResearchRole | null;
+  institution: string | null;
+  research_interests: string[];
+  preferred_language: PreferredLanguage | null;
 }
 
 export interface ExportSource {
@@ -232,7 +249,8 @@ export async function parseErrorResponse(response: Response): Promise<ApiError> 
 
 export async function signUp(
   email: string,
-  password: string
+  password: string,
+  profile: Partial<ProfileUpdate> = {}
 ): Promise<UserResponse> {
   let response: Response;
   try {
@@ -242,7 +260,7 @@ export async function signUp(
         "Content-Type": "application/json",
       },
       credentials: "include",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ...profile }),
     });
   } catch (err) {
     throw new ApiError(0, err instanceof Error ? err.message : "Network error");
@@ -344,7 +362,7 @@ export async function getProfile(): Promise<ProfileResponse> {
 }
 
 export async function updateProfile(
-  displayName: string | null
+  profile: ProfileUpdate
 ): Promise<ProfileResponse> {
   let response: Response;
   try {
@@ -355,7 +373,7 @@ export async function updateProfile(
         Accept: "application/json",
       },
       credentials: "include",
-      body: JSON.stringify({ display_name: displayName }),
+      body: JSON.stringify(profile),
     });
   } catch (err) {
     throw new ApiError(0, err instanceof Error ? err.message : "Network error");
