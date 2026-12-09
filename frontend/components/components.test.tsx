@@ -1445,6 +1445,73 @@ describe("Frontend UI Components", () => {
       vi.mocked(getSummary).mockResolvedValue(mockSummary);
     });
 
+    it("keeps one transcript when adding and checking papers, then saves and restores every turn", async () => {
+      const secondPaper = { ...mockUploadResult, doc_hash: "c".repeat(64), filename: "second-paper.pdf" };
+      const workspace = {
+        id: "scope-regression", name: "Paper review", document_hashes: [mockUploadResult.doc_hash],
+        selected_document_hashes: [mockUploadResult.doc_hash], active_document_hash: mockUploadResult.doc_hash,
+        paper_titles: [mockUploadResult.filename], updated_at: "2026-12-09T00:00:00Z", persona: "reader" as const,
+        messages: [{ id: "earlier-answer", role: "assistant" as const, content: "An earlier saved answer.", sources: [], scope_document_hashes: [mockUploadResult.doc_hash] }],
+      };
+      vi.mocked(listDocuments).mockResolvedValue([mockUploadResult]);
+      vi.mocked(listWorkspaces).mockResolvedValue([workspace]);
+      vi.mocked(getWorkspace).mockResolvedValue(workspace);
+      vi.mocked(updateWorkspace).mockResolvedValue(workspace);
+      vi.mocked(uploadPdf).mockResolvedValue(secondPaper);
+      let finish!: () => void;
+      vi.mocked(streamChat).mockImplementationOnce(async (_params, handlers) => new Promise<void>(resolve => {
+        handlers.onToken("Answer started ");
+        finish = () => { handlers.onToken("and finished."); handlers.onDone(); resolve(); };
+      })).mockImplementation(async (_params, handlers) => { handlers.onToken("Comparison answer."); handlers.onDone(); });
+
+      const view = render(<Home />);
+      await screen.findByTestId("desktop-workspace");
+      fireEvent.click(screen.getByRole("button", { name: "Research history" }));
+      fireEvent.click(await screen.findByText("Paper review"));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Research history" })).toBeNull());
+      const chat = within(screen.getByTestId("desktop-chat-panel"));
+      const send = (text: string) => {
+        fireEvent.change(chat.getByRole("textbox"), { target: { value: text } });
+        fireEvent.click(chat.getByRole("button", { name: /send message/i }));
+      };
+      send("First question");
+      await chat.findByText("Answer started");
+      fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["pdf"], "second-paper.pdf", { type: "application/pdf" })] } });
+      const sources = within(screen.getByTestId("desktop-source-panel"));
+      fireEvent.click(await sources.findByRole("checkbox", { name: "Include second-paper.pdf in chat" }));
+      expect(chat.getByText("An earlier saved answer.")).toBeDefined();
+      expect(chat.getByText("First question")).toBeDefined();
+      await act(async () => finish());
+      expect(chat.getByText("Answer started and finished.")).toBeDefined();
+      expect(chat.getAllByText("Earlier paper selection · 1 paper").length).toBeGreaterThan(0);
+      send("Compare both papers");
+      await chat.findByText("Comparison answer.");
+      expect(vi.mocked(streamChat).mock.calls[1][0].doc_hashes).toEqual([mockUploadResult.doc_hash, secondPaper.doc_hash]);
+      fireEvent.click(sources.getByRole("checkbox", { name: "Include second-paper.pdf in chat" }));
+      expect(chat.getByText("Comparison answer.")).toBeDefined();
+      expect(chat.getByText("An earlier saved answer.")).toBeDefined();
+      await waitFor(() => {
+        const payload = vi.mocked(updateWorkspace).mock.lastCall?.[1];
+        expect(payload?.selected_document_hashes).toEqual([mockUploadResult.doc_hash]);
+        expect(payload?.messages).toHaveLength(5);
+      }, { timeout: 2500 });
+      const payload = vi.mocked(updateWorkspace).mock.lastCall![1];
+      expect(payload.messages[2].scope_document_hashes).toEqual([mockUploadResult.doc_hash]);
+      expect(payload.messages[4].scope_document_hashes).toEqual([mockUploadResult.doc_hash, secondPaper.doc_hash]);
+      view.unmount();
+      vi.mocked(listDocuments).mockResolvedValue([mockUploadResult, secondPaper]);
+      vi.mocked(getWorkspace).mockResolvedValue({ ...workspace, ...payload, messages: payload.messages });
+      render(<Home />);
+      await screen.findByTestId("desktop-workspace");
+      fireEvent.click(screen.getByRole("button", { name: "Research history" }));
+      fireEvent.click(await screen.findByText("Paper review"));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Research history" })).toBeNull());
+      const restored = within(screen.getByTestId("desktop-chat-panel"));
+      expect(restored.getByText("An earlier saved answer.")).toBeDefined();
+      expect(restored.getByText("Answer started and finished.")).toBeDefined();
+      expect(restored.getByText("Comparison answer.")).toBeDefined();
+    });
+
     it("restores History without local files and views every original PDF", async () => {
       const papers = Array.from({ length: 5 }, (_, index) => ({
         ...mockUploadResult, doc_hash: String(index + 1).repeat(64), filename: `restored-${index + 1}.pdf`,

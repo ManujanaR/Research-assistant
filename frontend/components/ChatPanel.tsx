@@ -215,6 +215,7 @@ export function ChatPanel({
   };
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortControllerRef.current?.abort(), []);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const prevMessagesLengthRef = useRef(messages.length);
   const prevDocHashRef = useRef(docHash);
@@ -316,8 +317,11 @@ export function ChatPanel({
       scopeDocumentHashes: chatScope,
     };
 
-    // Calculate history to send: last 10 messages matching backend's 5-turn window
-    const historyToSend: ChatMessage[] = messages.slice(-10).map((m) => ({
+    // Keep old turns visible, but exclude unchecked-paper context from new requests.
+    const historyToSend: ChatMessage[] = messages.filter(m =>
+      m.content.trim().length > 0 &&
+      (!m.scopeDocumentHashes?.length || m.scopeDocumentHashes.every(hash => chatScope.includes(hash)))
+    ).slice(-10).map((m) => ({
       role: m.role,
       content: m.content,
     }));
@@ -344,6 +348,7 @@ export function ChatPanel({
         },
         {
           onToken: (token) => {
+            if (controller.signal.aborted) return;
             completedContent += token;
             setMessages((prev) =>
               prev.map((msg) =>
@@ -354,6 +359,7 @@ export function ChatPanel({
             );
           },
           onSources: (sources) => {
+            if (controller.signal.aborted) return;
             completedSources = sources;
             setMessages((prev) =>
               prev.map((msg) =>
@@ -362,6 +368,7 @@ export function ChatPanel({
             );
           },
           onVerification: (verification) => {
+            if (controller.signal.aborted) return;
             completedVerification = verification;
             setMessages((prev) =>
               prev.map((msg) =>
@@ -370,6 +377,7 @@ export function ChatPanel({
             );
           },
           onDone: () => {
+            if (controller.signal.aborted) return;
             const completedMessages = [
               ...messages,
               userMsg,
@@ -380,12 +388,15 @@ export function ChatPanel({
                 verification: completedVerification,
               },
             ];
-            setMessages(completedMessages);
+            setMessages(previous => previous.map(message => message.id === assistantMsgId
+              ? { ...message, content: completedContent, sources: completedSources, verification: completedVerification }
+              : message));
             onConversationComplete?.(completedMessages);
             setIsStreaming(false);
             abortControllerRef.current = null;
           },
           onError: (errDetail) => {
+            if (controller.signal.aborted) return;
             setIsStreaming(false);
             abortControllerRef.current = null;
             setError(errDetail);
@@ -437,6 +448,7 @@ export function ChatPanel({
       >
         {messages.length > 0 ? (
           messages.map((msg) => {
+            const messageScope = msg.scopeDocumentHashes ?? [];
             const hasSources =
               msg.role === "assistant" &&
               Boolean(msg.sources && msg.sources.length > 0);
@@ -457,6 +469,13 @@ export function ChatPanel({
                   msg.role === "user" ? "items-end" : "items-start"
                 }`}
               >
+                {msg.role === "assistant" && messageScope.length > 0 &&
+                  (messageScope.length !== chatScope.length ||
+                    !messageScope.every(hash => chatScope.includes(hash))) && (
+                  <p className="text-[11px] text-text-secondary">
+                    Earlier paper selection · {messageScope.length} {messageScope.length === 1 ? "paper" : "papers"}
+                  </p>
+                )}
                 {/* Message Bubble */}
                 <div
                   className={`flex gap-2.5 max-w-[85%] ${

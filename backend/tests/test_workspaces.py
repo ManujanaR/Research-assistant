@@ -80,6 +80,54 @@ async def test_workspace_isolation_returns_404(test_db: Session) -> None:
 
 
 @pytest.mark.asyncio
+async def test_changing_selected_papers_preserves_the_full_workspace_transcript(
+    test_db: Session,
+) -> None:
+    user = User(id="scope-user", email="scope@example.com", password_hash="hash")
+    test_db.add(user)
+    test_db.commit()
+    a, b = "a" * 64, "b" * 64
+    for doc_hash in (a, b):
+        record_owner(doc_hash, user.id, db=test_db)
+    payload = WorkspaceWrite(
+        document_hashes=[a, b],
+        selected_document_hashes=[a, b],
+        active_document_hash=a,
+        messages=[
+            {
+                "id": "old-a",
+                "role": "assistant",
+                "content": "An answer from A",
+                "scope_document_hashes": [a],
+            },
+            {
+                "id": "both",
+                "role": "assistant",
+                "content": "A comparison",
+                "scope_document_hashes": [a, b],
+            },
+        ],
+    )
+    created = await create_workspace(payload, user, test_db)
+    await update_workspace(
+        created.id,
+        payload.model_copy(update={"selected_document_hashes": [b]}),
+        user,
+        test_db,
+    )
+    restored = await get_workspace(created.id, user, test_db)
+    assert restored.selected_document_hashes == [b]
+    assert [message.content for message in restored.messages] == [
+        "An answer from A",
+        "A comparison",
+    ]
+    assert [message.scope_document_hashes for message in restored.messages] == [
+        [a],
+        [a, b],
+    ]
+
+
+@pytest.mark.asyncio
 async def test_deleted_legacy_workspace_is_not_recreated(test_db: Session) -> None:
     user = User(id="legacy-user", email="legacy@example.com", password_hash="hash")
     doc_hash = "c" * 64

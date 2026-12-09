@@ -118,6 +118,8 @@ Default theme: light.
 
 ### 4.3 Center Workspace & Chat (Center Column)
 
+Workspace chat is one ordered transcript, independent of the currently checked source set. Checkbox changes affect subsequent retrieval, not which saved turns are displayed. Each turn keeps its original source scope. Model-history assembly excludes turns involving unchecked sources while preserving those turns in the UI and saved workspace. Stream completion updates its own answer instead of replacing the transcript; reset/restore remounts chat panels and aborts the previous stream.
+
 * **Hero Section (Empty State):**
 
   * Emoji HI.
@@ -169,6 +171,7 @@ The card is hidden without a paper, shows a spinner before evidence arrives, the
 Only title/DOI queries reach fixed allowlisted registry endpoints; no document body, abstract, chat, account identity or workspace data is transmitted. Detection of sections, references, academic-domain patterns or code/data links is not a quality or authenticity judgment.
 
 ## 4.7 Export
+
 
 The top bar button is labelled “Export”. Its tooltip reads “Downloads an editable Word file.”
 Disabled, with the reason “Upload a paper first.”, when there is no summary.

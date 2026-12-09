@@ -47,6 +47,7 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 
 - Upload 1–5 papers. Click a paper name for its individual summary; use **View PDF** beside any paper or the viewer's **Paper to view** selector to read each original.
 - Check the papers that chat and export should use; unrelated papers may remain unchecked in the same workspace.
+- A workspace has one continuous chat transcript. Adding papers or changing checkboxes keeps all earlier Q&A visible and saved in History. Each answer retains its original paper scope and citations; answers from a different selection are labelled. New questions use the currently checked papers, and history involving unchecked papers is excluded from the model context. Resetting or restoring another workspace cancels the old stream.
 - Use **Reader** mode for explanation, summary, and comparison, or **Author** mode for grounded critique and improvement suggestions.
 - Export the selected scope and relevant conversation as an editable Word report. Signed-in workspaces autosave and can be restored from **History** after reopening the app.
 - Original PDFs are saved privately on the backend, so viewing also works after logout/login, browser closure, or restoring History. Identical uploads share one stored copy, while every uploading account has its own access permissions. Removing a paper from a workspace or deleting History keeps the library and other accounts' access intact.

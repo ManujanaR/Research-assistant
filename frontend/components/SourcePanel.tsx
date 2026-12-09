@@ -82,7 +82,7 @@ export function SourcePanel({
               <span className="text-text-muted">{documents.length} / 5</span>
             </div>
             <p className="text-[11px] leading-relaxed text-text-muted">
-              Check papers for chat and export. Click a name for its summary, or View PDF for the original.
+              Check papers for your next question and export. Earlier chat stays in this workspace. Click a name for its summary, or View PDF for the original.
             </p>
             {documents.map((document) => (
               <div

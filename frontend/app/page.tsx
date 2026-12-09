@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpen, MessageSquare, Sparkles } from "lucide-react";
 import { AuthPanel } from "@/components/AuthPanel";
 import { ProfileMenu } from "@/components/ProfileMenu";
@@ -86,10 +86,9 @@ export default function Home() {
     if (documents.length < 5) handleTriggerUpload();
   };
 
-  // Lift chat messages state keyed by active document ID for the session (in-memory React state)
-  const [chatMessagesByDoc, setChatMessagesByDoc] = useState<
-    Record<string, MessageWithSources[]>
-  >({});
+  // Paper selection changes retrieval scope, never the workspace transcript.
+  const [currentChatMessages, setCurrentChatMessages] = useState<MessageWithSources[]>([]);
+  const [chatSession, setChatSession] = useState(0);
 
   const activeDocHash = uploadResult?.doc_hash ?? "";
   const chatScope = selectedDocHashes.length
@@ -98,28 +97,6 @@ export default function Home() {
       ? [activeDocHash]
       : [];
   const chatScopeKey = chatScope.slice().sort().join(":");
-  const currentChatMessages = useMemo(
-    () => (chatScopeKey ? chatMessagesByDoc[chatScopeKey] ?? [] : []),
-    [chatScopeKey, chatMessagesByDoc]
-  );
-
-  const handleChatMessagesChange = (
-    updater:
-      | MessageWithSources[]
-      | ((prev: MessageWithSources[]) => MessageWithSources[])
-  ) => {
-    if (!chatScopeKey) return;
-    setChatMessagesByDoc((prev) => {
-      const prevMessages = prev[chatScopeKey] ?? [];
-      const nextMessages =
-        typeof updater === "function" ? updater(prevMessages) : updater;
-      return {
-        ...prev,
-        [chatScopeKey]: nextMessages,
-      };
-    });
-  };
-
   const workspacePayload = useCallback((): WorkspaceWrite | null => {
     const scopeHashes = chatScopeKey ? chatScopeKey.split(":") : [];
     if (!documents.length || !scopeHashes.length || !activeDocHash) return null;
@@ -297,7 +274,8 @@ export default function Home() {
     setSummaryError(null);
     setIsSummaryLoading(false);
     setActiveTab("chat");
-    setChatMessagesByDoc({});
+    setCurrentChatMessages([]);
+    setChatSession((previous) => previous + 1);
     workspaceIdRef.current = null;
     workspaceAutosaveSuppressedRef.current = false;
     setPersonaMode("reader");
@@ -318,7 +296,7 @@ export default function Home() {
     if (!activeDocument) {
       throw new Error("The papers in this workspace are no longer available.");
     }
-    const key = workspace.selected_document_hashes.slice().sort().join(":");
+    setChatSession((previous) => previous + 1);
     setDocuments(restoredDocuments);
     setSelectedDocHashes(workspace.selected_document_hashes);
     setUploadResult(activeDocument);
@@ -327,16 +305,15 @@ export default function Home() {
     setSummaryError(null);
     setIsSummaryLoading(true);
     activeUploadHashRef.current = activeDocument.doc_hash;
-    setChatMessagesByDoc({
-      [key]: workspace.messages.map((message) => ({
+    setCurrentChatMessages(workspace.messages.map((message) => ({
         id: message.id,
         role: message.role,
         content: message.content,
         sources: message.sources,
         verification: message.verification ?? undefined,
-        scopeDocumentHashes: message.scope_document_hashes,
-      })),
-    });
+        scopeDocumentHashes: message.scope_document_hashes.length
+          ? message.scope_document_hashes : workspace.selected_document_hashes,
+      })));
     setPersonaMode(workspace.persona);
     workspaceIdRef.current = workspace.id;
     workspaceAutosaveSuppressedRef.current = false;
@@ -593,13 +570,14 @@ export default function Home() {
           className="flex-1 min-w-0 h-full overflow-hidden p-3 sm:p-4 bg-bg-base transition-colors"
         >
           <ChatPanel
+            key={chatSession}
             docHash={uploadResult?.doc_hash ?? ""}
             docHashes={chatScope}
             documentStatus={documentStatus}
             onUploadClick={handleTriggerUpload}
             fileInputRef={fileInputRef}
             messages={currentChatMessages}
-            onMessagesChange={handleChatMessagesChange}
+            onMessagesChange={setCurrentChatMessages}
             onOpenSource={handleOpenSource}
             persona={personaMode}
             onPersonaChange={setPersonaMode}
@@ -658,13 +636,14 @@ export default function Home() {
             className={`h-full w-full p-2.5 sm:p-4 bg-bg-base ${activeTab === "chat" ? "" : "hidden"}`}
           >
             <ChatPanel
+              key={chatSession}
               docHash={uploadResult?.doc_hash ?? ""}
               docHashes={chatScope}
               documentStatus={documentStatus}
               onUploadClick={handleTriggerUpload}
               fileInputRef={fileInputRef}
               messages={currentChatMessages}
-              onMessagesChange={handleChatMessagesChange}
+              onMessagesChange={setCurrentChatMessages}
               onOpenSource={handleOpenSource}
               persona={personaMode}
               onPersonaChange={setPersonaMode}
