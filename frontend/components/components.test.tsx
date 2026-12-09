@@ -2485,10 +2485,10 @@ describe("Frontend UI Components", () => {
 
       // 5-Row checklist items
       expect(screen.getByText("CVPR")).toBeDefined();
-      expect(screen.getByText("15 detected")).toBeDefined();
+      expect(screen.getByText("Approximately 15")).toBeDefined();
       expect(screen.getByText("Citation data not verified")).toBeDefined();
-      expect(screen.getByText("Academic affiliation pattern detected (not authenticated)")).toBeDefined();
-      expect(screen.getByText("3/4 sections")).toBeDefined();
+      expect(screen.getByText("Academic affiliation pattern")).toBeDefined();
+      expect(screen.getByText("3 of 4")).toBeDefined();
 
       // Tooltip for references < 20
       expect(screen.getByTestId("ref-estimate-tooltip")).toBeDefined();
@@ -2542,7 +2542,7 @@ describe("Frontend UI Components", () => {
       vi.useRealTimers();
     });
 
-    it("renders reference count ('14 detected') and section count ('3/4 sections') completely without clipping", async () => {
+    it("renders reference count ('Approximately 14') and section count ('3 of 4') completely without clipping", async () => {
       const formattingData: CredibilityResponse = {
         status: "completed",
         external_check: "matched",
@@ -2578,15 +2578,15 @@ describe("Frontend UI Components", () => {
       });
 
       const refCountEl = screen.getByTestId("ref-count-text");
-      expect(refCountEl.textContent).toBe("14 detected");
-      expect(refCountEl.className).toContain("whitespace-nowrap");
+      expect(refCountEl.textContent).toBe("Approximately 14");
+      expect(refCountEl.className).toContain("shrink-0");
 
       const sectionCountEl = screen.getByTestId("section-count-text");
-      expect(sectionCountEl.textContent).toBe("3/4 sections");
-      expect(sectionCountEl.className).toContain("whitespace-nowrap");
+      expect(sectionCountEl.textContent).toBe("3 of 4");
+      expect(sectionCountEl.className).toContain("shrink-0");
     });
 
-    it("renders '0 detected' and '0/4 sections' without blank clipping when counts are 0 or undefined", async () => {
+    it("renders 'Approximately 0' and '0 of 4' without blank clipping when counts are 0 or undefined", async () => {
       const zeroData: CredibilityResponse = {
         status: "completed",
         external_check: "not_matched",
@@ -2614,10 +2614,10 @@ describe("Frontend UI Components", () => {
       expect(badge.textContent).toBe("Legacy results — upload again to refresh");
 
       const refCountEl = screen.getByTestId("ref-count-text");
-      expect(refCountEl.textContent).toBe("0 detected");
+      expect(refCountEl.textContent).toBe("Approximately 0");
 
       const sectionCountEl = screen.getByTestId("section-count-text");
-      expect(sectionCountEl.textContent).toBe("0/4 sections");
+      expect(sectionCountEl.textContent).toBe("0 of 4");
     });
 
     it("renders 'Indexed in OpenAlex' badge when score >= 75", async () => {
