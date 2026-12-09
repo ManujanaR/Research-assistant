@@ -316,8 +316,10 @@ The chat composer keeps Reader/Author modes and mode-specific suggestions. Its i
 ### Voice questions and spoken answers
 
 Tap the microphone beside the chat input to dictate in your browser's language.
-Tap it again to finish. The editable transcript is automatically submitted after
-3 seconds; editing, choosing a suggestion, or Cancel auto-send stops the countdown.
+Speak, then pause for three seconds: recording ends and the transcript sends
+automatically, with no second countdown or microphone tap. Each recognition update
+restarts the silence timer. Editing, choosing a suggestion, or Cancel auto-send
+stops recording and cancels submission; Send submits immediately.
 Send submits immediately, while Cancel recording restores the draft from before
 recording. Empty, interrupted and over-limit transcripts do not auto-submit.
 Switching papers/modes, hiding the browser tab or leaving the workspace cancels
@@ -336,4 +338,6 @@ an appropriate device voice.
 Speech recognition requires a supported browser and microphone permission, and
 production must use HTTPS. Unsupported browsers retain normal typed chat. Recognition
 and available voices vary by browser, device and language; test real mobile devices
-before relying on hands-free playback.
+before relying on hands-free playback. Silence timing uses recognition updates,
+which can lag behind speech; it is not acoustic silence detection. The microphone
+stays off during answer generation and playback; tap once for the next question.

@@ -61,20 +61,38 @@ function finishRecording(hook: ReturnType<typeof setup>, text = "Explain the met
   return recognition;
 }
 
-it("shows a transcript and waits three seconds after recognition ends before submitting once", () => {
+it("resets the silence timer on new speech and sends once without a second mic tap", () => {
   const hook = setup();
   act(() => hook.result.current.startRecording("Draft"));
   const recognition = FakeRecognition.instances[0];
-  act(() => recognition.result("explain this"));
-  expect(hook.onTranscript).toHaveBeenLastCalledWith("Draft explain this");
-  act(() => vi.advanceTimersByTime(12000));
+  act(() => recognition.result("explain"));
+  expect(hook.onTranscript).toHaveBeenLastCalledWith("Draft explain");
+  expect(hook.result.current.seconds).toBe(3);
+  act(() => vi.advanceTimersByTime(2000));
   expect(hook.onAutoSend).not.toHaveBeenCalled();
-  act(() => hook.result.current.stopRecording());
+  act(() => recognition.result("explain this"));
   expect(hook.result.current.seconds).toBe(3);
   act(() => vi.advanceTimersByTime(2000));
   expect(hook.result.current.seconds).toBe(1);
   expect(hook.onAutoSend).not.toHaveBeenCalled();
+  act(() => vi.advanceTimersByTime(1000));
+  expect(recognition.abort).toHaveBeenCalledTimes(1);
+  expect(hook.onAutoSend).toHaveBeenCalledTimes(1);
+  expect(hook.result.current.listening).toBe(false);
+  act(() => recognition.onend?.());
   act(() => vi.advanceTimersByTime(6000));
+  expect(hook.onAutoSend).toHaveBeenCalledTimes(1);
+});
+
+it("does not add another countdown when the browser ends recording early", () => {
+  const hook = setup();
+  act(() => hook.result.current.startRecording(""));
+  const recognition = FakeRecognition.instances[0];
+  act(() => recognition.result("Question"));
+  act(() => vi.advanceTimersByTime(2000));
+  act(() => recognition.onend?.());
+  expect(hook.result.current.seconds).toBe(1);
+  act(() => vi.advanceTimersByTime(1000));
   expect(hook.onAutoSend).toHaveBeenCalledTimes(1);
 });
 
@@ -169,12 +187,13 @@ it("auto-submits a voice transcript and speaks its completed answer", async () =
   vi.spyOn(form, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
   fireEvent.click(screen.getByRole("button", { name: "Start voice question" }));
   act(() => FakeRecognition.instances[0].result("Explain the methodology"));
-  fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
-  expect(screen.getByText(/Sending in 3 seconds/)).toBeDefined();
+  expect(screen.getByText(/Sending after 3 seconds/)).toBeDefined();
   await act(async () => { vi.advanceTimersByTime(3000); });
   expect(streamChat).toHaveBeenCalledTimes(1);
   expect(vi.mocked(streamChat).mock.calls[0][0].message).toBe("Explain the methodology");
   expect(synth.speak).toHaveBeenCalledTimes(1);
+  expect(FakeRecognition.instances[0].abort).toHaveBeenCalledTimes(1);
+  expect(FakeRecognition.instances).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Stop speaking" }));
   expect(synth.cancel).toHaveBeenCalledTimes(1);
 });
@@ -184,8 +203,11 @@ it("editing prevents automatic send but retains speech for the manual voice subm
   render(<ChatPanel docHash={doc} />);
   fireEvent.click(screen.getByRole("button", { name: "Start voice question" }));
   act(() => FakeRecognition.instances[0].result("Explain this"));
-  fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
+  expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false);
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Explain the corrected topic" } });
+  expect(FakeRecognition.instances[0].abort).toHaveBeenCalledTimes(1);
+  act(() => FakeRecognition.instances[0].result("Late recognition"));
+  expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Explain the corrected topic");
   await act(async () => { vi.advanceTimersByTime(15000); });
   expect(streamChat).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));

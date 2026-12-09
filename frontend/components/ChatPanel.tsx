@@ -317,7 +317,7 @@ export function ChatPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isStreaming || voice.listening || effectiveStatus !== "ready" || !docHash) return;
+    if (isStreaming || effectiveStatus !== "ready" || !docHash) return;
 
     const trimmed = input.trim();
     if (!trimmed) return;
@@ -878,11 +878,11 @@ export function ChatPanel({
       >
         <div className="mb-2 space-y-1 text-xs text-text-secondary" aria-live="polite">
           {voice.listening && <div className="flex flex-wrap items-center gap-2">
-            <span>Listening… Tap the mic to finish.</span>
+            <span>Listening… Pause for 3 seconds to send.</span>
             <button type="button" onClick={() => voice.cancelRecording()} className="min-h-[44px] px-2 underline">Cancel recording</button>
           </div>}
           {voice.seconds !== null && <div className="flex flex-wrap items-center gap-2">
-            <span>Sending in {voice.seconds} seconds… Edit to cancel auto-send.</span>
+            <span>Sending after {voice.seconds} seconds without new speech. Edit to cancel.</span>
             <button type="button" onClick={voice.cancelAutoSend} className="min-h-[44px] px-2 underline">Cancel auto-send</button>
           </div>}
           {voice.notice && <p>{voice.notice}</p>}
@@ -915,7 +915,7 @@ export function ChatPanel({
                 ? "Ask across the selected papers..."
                 : "Ask any question about this paper..."
             }
-            disabled={isStreaming || voice.listening || effectiveStatus !== "ready"}
+            disabled={isStreaming || effectiveStatus !== "ready"}
             maxLength={2000}
             rows={1}
             aria-label="Question about selected papers"
@@ -926,7 +926,7 @@ export function ChatPanel({
             type="button"
             aria-label={voice.listening ? "Stop recording" : "Start voice question"}
             aria-pressed={voice.listening}
-            title="Browser speech may send audio to your browser vendor. Stop recording to review your transcript for 3 seconds before auto-send."
+            title="Browser speech may send audio to your browser vendor. Pause for 3 seconds to send automatically. Editing cancels recording and auto-send."
             disabled={isStreaming || effectiveStatus !== "ready"}
             onClick={() => voice.listening ? voice.stopRecording() : voice.startRecording(input)}
             className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full border border-border-subtle disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent-blue ${voice.listening ? "bg-red-600 text-white" : "bg-surface-pill text-text-primary"}`}
@@ -946,7 +946,7 @@ export function ChatPanel({
           ) : (
             <button
               type="submit"
-              disabled={isStreaming || voice.listening || effectiveStatus !== "ready" || !input.trim()}
+              disabled={isStreaming || effectiveStatus !== "ready" || !input.trim()}
               aria-label="Send message"
               className="p-3 bg-blue-600 hover:bg-blue-700 dark:bg-accent-blue dark:hover:bg-blue-400 dark:text-black disabled:opacity-50 disabled:hover:bg-blue-600 dark:disabled:hover:bg-accent-blue text-white rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 flex items-center justify-center flex-shrink-0 min-h-[44px] min-w-[44px] shadow-sm"
             >
@@ -956,7 +956,7 @@ export function ChatPanel({
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-text-muted">
           <label className={`inline-flex items-center gap-2 min-h-[44px] cursor-pointer ${webSearch ? "text-blue-600 dark:text-accent-blue" : "text-text-secondary"}`}>
-            <input type="checkbox" checked={webSearch} disabled={isStreaming || voice.listening || effectiveStatus !== "ready"}
+            <input type="checkbox" checked={webSearch} disabled={isStreaming || effectiveStatus !== "ready"}
               onChange={(event) => setWebSearch(event.target.checked)} />
             Search the web
           </label>
@@ -969,8 +969,8 @@ export function ChatPanel({
               Enhance your paper answer with web research. Selected papers and recent chat help
               form a short search query; paper text and chat history are not sent to web search.
               Web search uses additional API credits. Voice uses browser speech services,
-              which may send audio to your browser vendor. Stop recording to review the
-              transcript for 3 seconds; editing cancels auto-send. Voice questions receive
+              which may send audio to your browser vendor. Pause for 3 seconds to send
+              automatically; editing stops recording and cancels auto-send. Voice questions receive
               spoken answers automatically when an on-device voice is available.
             </p>
           </details>

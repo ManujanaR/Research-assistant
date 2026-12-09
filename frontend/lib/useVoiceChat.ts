@@ -61,7 +61,7 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
   const callbacks = useRef({ onTranscript, onAutoSend });
   callbacks.current = { onTranscript, onAutoSend };
 
-  const cancelAutoSend = useCallback(() => {
+  const clearCountdown = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = null;
     setSeconds(null);
@@ -89,8 +89,8 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
       if (restoreInput) callbacks.current.onTranscript(originalInputRef.current);
     }
     setListening(false);
-    cancelAutoSend();
-  }, [cancelAutoSend]);
+    clearCountdown();
+  }, [clearCountdown]);
 
   useEffect(() => {
     voiceDraftRef.current = false;
@@ -111,7 +111,7 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
 
   const startRecording = (input: string) => {
     if (recognitionRef.current) return;
-    cancelAutoSend();
+    clearCountdown();
     stopSpeaking();
     setNotice("");
     window.speechSynthesis?.getVoices();
@@ -135,11 +135,33 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
     recognition.onresult = (event) => {
       if (recognitionRef.current !== recognition) return;
       transcript = Array.from(event.results, (result) => result[0].transcript).join(" ").trim();
-      callbacks.current.onTranscript([input.trim(), transcript].filter(Boolean).join(" "));
+      const text = [input.trim(), transcript].filter(Boolean).join(" ");
+      callbacks.current.onTranscript(text);
+      clearCountdown();
+      if (!transcript) return;
+      voiceDraftRef.current = true;
+      if (text.length > 2000) {
+        setNotice("Transcript exceeds 2000 characters. Shorten it and send manually.");
+        return;
+      }
+      // shortcut: silence follows recognition updates; use audio activity detection if timing proves inaccurate.
+      const deadline = Date.now() + 3000;
+      setSeconds(3);
+      timerRef.current = setInterval(() => {
+        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        if (remaining > 0) {
+          setSeconds(remaining);
+        } else {
+          cancelRecording(false);
+          if (document.hidden || !callbacks.current.onAutoSend()) {
+            setNotice("Automatic send was canceled. Your transcript is ready to send manually.");
+          }
+        }
+      }, 250);
     };
     recognition.onerror = (event) => {
       if (recognitionRef.current !== recognition) return;
-      cancelAutoSend();
+      clearCountdown();
       recognitionRef.current = null;
       recognition.onresult = null;
       recognition.onend = null;
@@ -153,28 +175,9 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
       recognitionRef.current = null;
       setListening(false);
       if (!transcript) {
+        clearCountdown();
         setNotice("No speech was detected. Try again or type your question.");
-        return;
       }
-      voiceDraftRef.current = true;
-      const text = [input.trim(), transcript].filter(Boolean).join(" ");
-      if (text.length > 2000) {
-        setNotice("Transcript exceeds 2000 characters. Shorten it and send manually.");
-        return;
-      }
-      const deadline = Date.now() + 3000;
-      setSeconds(3);
-      timerRef.current = setInterval(() => {
-        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-        if (remaining > 0) {
-          setSeconds(remaining);
-        } else {
-          cancelAutoSend();
-          if (document.hidden || !callbacks.current.onAutoSend()) {
-            setNotice("Automatic send was canceled. Your transcript is ready to send manually.");
-          }
-        }
-      }, 250);
     };
     try {
       setListening(true);
@@ -235,6 +238,6 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
   return {
     listening, seconds, notice, speaking, replay, voiceDraftRef,
     startRecording, stopRecording: () => recognitionRef.current?.stop(),
-    cancelRecording, cancelAutoSend, stopSpeaking, speakReply,
+    cancelRecording, cancelAutoSend: () => cancelRecording(false), stopSpeaking, speakReply,
   };
 }
