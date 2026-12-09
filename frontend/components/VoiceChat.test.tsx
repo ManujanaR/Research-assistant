@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ChatPanel } from "./ChatPanel";
 import { streamChat } from "@/lib/api";
-import { spokenText, useVoiceChat } from "@/lib/useVoiceChat";
+import { recognitionError, spokenText, useVoiceChat } from "@/lib/useVoiceChat";
 
 vi.mock("@/lib/api", () => ({ streamChat: vi.fn() }));
 
@@ -61,7 +61,7 @@ function finishRecording(hook: ReturnType<typeof setup>, text = "Explain the met
   return recognition;
 }
 
-it("shows a transcript and waits ten seconds after recognition ends before submitting once", () => {
+it("shows a transcript and waits three seconds after recognition ends before submitting once", () => {
   const hook = setup();
   act(() => hook.result.current.startRecording("Draft"));
   const recognition = FakeRecognition.instances[0];
@@ -70,8 +70,8 @@ it("shows a transcript and waits ten seconds after recognition ends before submi
   act(() => vi.advanceTimersByTime(12000));
   expect(hook.onAutoSend).not.toHaveBeenCalled();
   act(() => hook.result.current.stopRecording());
-  expect(hook.result.current.seconds).toBe(10);
-  act(() => vi.advanceTimersByTime(9000));
+  expect(hook.result.current.seconds).toBe(3);
+  act(() => vi.advanceTimersByTime(2000));
   expect(hook.result.current.seconds).toBe(1);
   expect(hook.onAutoSend).not.toHaveBeenCalled();
   act(() => vi.advanceTimersByTime(6000));
@@ -170,8 +170,8 @@ it("auto-submits a voice transcript and speaks its completed answer", async () =
   fireEvent.click(screen.getByRole("button", { name: "Start voice question" }));
   act(() => FakeRecognition.instances[0].result("Explain the methodology"));
   fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
-  expect(screen.getByText(/Sending in 10 seconds/)).toBeDefined();
-  await act(async () => { vi.advanceTimersByTime(10000); });
+  expect(screen.getByText(/Sending in 3 seconds/)).toBeDefined();
+  await act(async () => { vi.advanceTimersByTime(3000); });
   expect(streamChat).toHaveBeenCalledTimes(1);
   expect(vi.mocked(streamChat).mock.calls[0][0].message).toBe("Explain the methodology");
   expect(synth.speak).toHaveBeenCalledTimes(1);
@@ -225,4 +225,33 @@ it("does not speak late answers from a previous paper scope", () => {
   hook.rerender({ scope: "new-paper" });
   act(() => previousReply("An answer about the previous paper"));
   expect(synth.speak).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["network", "could not reach"],
+  ["audio-capture", "could not capture"],
+  ["no-speech", "No speech"],
+  ["language-not-supported", "language"],
+  ["service-not-allowed", "speech recognition service"],
+  ["not-allowed", "denied"],
+])("reports the actionable browser error %s and prevents auto-send", (error, expected) => {
+  const hook = setup();
+  act(() => hook.result.current.startRecording(""));
+  const recognition = FakeRecognition.instances[0];
+  act(() => recognition.result("Partial transcript"));
+  act(() => recognition.onerror?.({ error }));
+  expect(hook.result.current.notice).toContain(expected);
+  expect(hook.result.current.notice).toContain(`(${error})`);
+  expect(hook.onTranscript).toHaveBeenLastCalledWith("Partial transcript");
+  act(() => vi.advanceTimersByTime(15000));
+  expect(hook.onAutoSend).not.toHaveBeenCalled();
+});
+
+it("explains insecure contexts without starting the microphone", () => {
+  vi.stubGlobal("isSecureContext", false);
+  const hook = setup();
+  act(() => hook.result.current.startRecording(""));
+  expect(hook.result.current.notice).toContain("HTTPS");
+  expect(FakeRecognition.instances).toHaveLength(0);
+  expect(recognitionError("unknown-error")).toContain("(unknown-error)");
 });

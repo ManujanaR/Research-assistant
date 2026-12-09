@@ -926,7 +926,7 @@ export function ChatPanel({
             type="button"
             aria-label={voice.listening ? "Stop recording" : "Start voice question"}
             aria-pressed={voice.listening}
-            title="Browser speech may send audio to your browser vendor. Stop recording to review your transcript for 10 seconds before auto-send."
+            title="Browser speech may send audio to your browser vendor. Stop recording to review your transcript for 3 seconds before auto-send."
             disabled={isStreaming || effectiveStatus !== "ready"}
             onClick={() => voice.listening ? voice.stopRecording() : voice.startRecording(input)}
             className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full border border-border-subtle disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent-blue ${voice.listening ? "bg-red-600 text-white" : "bg-surface-pill text-text-primary"}`}
@@ -970,7 +970,7 @@ export function ChatPanel({
               form a short search query; paper text and chat history are not sent to web search.
               Web search uses additional API credits. Voice uses browser speech services,
               which may send audio to your browser vendor. Stop recording to review the
-              transcript for 10 seconds; editing cancels auto-send. Voice questions receive
+              transcript for 3 seconds; editing cancels auto-send. Voice questions receive
               spoken answers automatically when an on-device voice is available.
             </p>
           </details>

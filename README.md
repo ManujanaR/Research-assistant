@@ -317,7 +317,7 @@ The chat composer keeps Reader/Author modes and mode-specific suggestions. Its i
 
 Tap the microphone beside the chat input to dictate in your browser's language.
 Tap it again to finish. The editable transcript is automatically submitted after
-10 seconds; editing, choosing a suggestion, or Cancel auto-send stops the countdown.
+3 seconds; editing, choosing a suggestion, or Cancel auto-send stops the countdown.
 Send submits immediately, while Cancel recording restores the draft from before
 recording. Empty, interrupted and over-limit transcripts do not auto-submit.
 Switching papers/modes, hiding the browser tab or leaving the workspace cancels

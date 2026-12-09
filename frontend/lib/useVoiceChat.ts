@@ -28,6 +28,19 @@ export function spokenText(text: string): string {
     .trim();
 }
 
+export function recognitionError(error: string): string {
+  const messages: Record<string, string> = {
+    "not-allowed": "Microphone access was denied. Allow microphone access for this site in your browser and device settings.",
+    "service-not-allowed": "Your browser blocked or does not support its speech recognition service. Try another supported browser or type your question.",
+    "network": "Your browser could not reach its speech recognition service. Check your connection and whether your browser or network blocks that service.",
+    "audio-capture": "Your browser could not capture microphone audio. Check the selected microphone and device permissions, and close other apps using it.",
+    "no-speech": "No speech was detected. Check that your microphone is not muted, then tap the mic and speak again.",
+    "language-not-supported": "Your browser's speech service does not support the current browser language. Try a supported browser language or type your question.",
+    "aborted": "The browser canceled voice input. Tap the mic to try again.",
+  };
+  return `${messages[error] ?? "Voice recognition failed. Try again or type your question."} (${error}) Any transcript is kept for manual editing and sending.`;
+}
+
 export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
   scopeKey: string;
   onTranscript: (text: string) => void;
@@ -102,6 +115,10 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
     stopSpeaking();
     setNotice("");
     window.speechSynthesis?.getVoices();
+    if (window.isSecureContext === false) {
+      setNotice("Voice input requires HTTPS or localhost. Open the HTTPS version of this site, or type your question.");
+      return;
+    }
     const browser = window as SpeechWindow;
     const Constructor = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
     if (!Constructor) {
@@ -129,9 +146,7 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
       recognition.onerror = null;
       recognition.abort();
       setListening(false);
-      setNotice(event.error === "not-allowed" || event.error === "service-not-allowed"
-        ? "Microphone access was denied. Allow microphone access in your browser, or type your question."
-        : "Voice input was interrupted. Review any transcript and send it manually, or try again.");
+      setNotice(recognitionError(event.error));
     };
     recognition.onend = () => {
       if (recognitionRef.current !== recognition) return;
@@ -147,8 +162,8 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
         setNotice("Transcript exceeds 2000 characters. Shorten it and send manually.");
         return;
       }
-      const deadline = Date.now() + 10000;
-      setSeconds(10);
+      const deadline = Date.now() + 3000;
+      setSeconds(3);
       timerRef.current = setInterval(() => {
         const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
         if (remaining > 0) {
@@ -164,10 +179,12 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
     try {
       setListening(true);
       recognition.start();
-    } catch {
+    } catch (error) {
       recognitionRef.current = null;
       setListening(false);
-      setNotice("Could not start the microphone. Check your browser permissions and try again.");
+      setNotice(error instanceof DOMException
+        ? recognitionError(error.name === "NotAllowedError" ? "not-allowed" : error.name)
+        : "Could not start the microphone. Check your browser permissions and try again.");
     }
   };
 

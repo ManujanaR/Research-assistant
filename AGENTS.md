@@ -198,7 +198,7 @@ When you finish a task, report what changed, what you tested, and anything you w
 - Voice is opt-in using browser SpeechRecognition and speechSynthesis, with no
   paid speech APIs or backend audio storage. Clearly disclose browser-vendor speech
   processing; never attach documents or chat history to speech services.
-- Start a visible ten-second auto-send countdown only after a nonempty, in-limit
+- Start a visible three-second auto-send countdown only after a nonempty, in-limit
   transcript finishes. Editing or cancellation stops auto-send. Paper/mode changes,
   hidden browser tabs, and unmounts must cancel pending sends and stop recording.
 - Use only localService voices for answer playback; never send paper-derived
