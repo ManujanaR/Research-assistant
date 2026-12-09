@@ -192,3 +192,17 @@ When you finish a task, report what changed, what you tested, and anything you w
   sections and continue paper Q&A with a clear notice on search failure. Preserve
   provider citation URLs in history and exports. Combined answers must never receive
   paper-only verification badges.
+
+## Browser voice input
+
+- Voice is opt-in using browser SpeechRecognition and speechSynthesis, with no
+  paid speech APIs or backend audio storage. Clearly disclose browser-vendor speech
+  processing; never attach documents or chat history to speech services.
+- Start a visible ten-second auto-send countdown only after a nonempty, in-limit
+  transcript finishes. Editing or cancellation stops auto-send. Paper/mode changes,
+  hidden browser tabs, and unmounts must cancel pending sends and stop recording.
+- Use only localService voices for answer playback; never send paper-derived
+  answers to remote speech services. If none is available, show a clear fallback.
+- Automatically speak only successful answers to voice submissions. Preserve written
+  citations, omit URLs/citation markers from speech, and provide Stop plus a manual
+  playback retry when automatic playback fails. Typed chat must work without voice.

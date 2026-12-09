@@ -1,0 +1,223 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+interface Recognition {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => Recognition;
+  webkitSpeechRecognition?: new () => Recognition;
+};
+
+export function spokenText(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/\[\d+(?:[\s,–-]+\d+)*\]/g, "")
+    .replace(/[*#`_>~]/g, "")
+    .trim();
+}
+
+export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
+  scopeKey: string;
+  onTranscript: (text: string) => void;
+  onAutoSend: () => boolean;
+}) {
+  const [listening, setListening] = useState(false);
+  const [seconds, setSeconds] = useState<number | null>(null);
+  const [notice, setNotice] = useState("");
+  const [speaking, setSpeaking] = useState(false);
+  const [replay, setReplay] = useState("");
+  const recognitionRef = useRef<Recognition | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const voiceDraftRef = useRef(false);
+  const originalInputRef = useRef("");
+  const currentScopeRef = useRef(scopeKey);
+  currentScopeRef.current = scopeKey;
+  const callbacks = useRef({ onTranscript, onAutoSend });
+  callbacks.current = { onTranscript, onAutoSend };
+
+  const cancelAutoSend = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+    setSeconds(null);
+  }, []);
+
+  const stopSpeaking = useCallback(() => {
+    if (utteranceRef.current) {
+      utteranceRef.current.onend = null;
+      utteranceRef.current.onerror = null;
+      utteranceRef.current = null;
+      window.speechSynthesis?.cancel();
+    }
+    setSpeaking(false);
+    setReplay("");
+  }, []);
+
+  const cancelRecording = useCallback((restoreInput = true) => {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    if (recognition) {
+      recognition.onresult = null;
+      recognition.onend = null;
+      recognition.onerror = null;
+      recognition.abort();
+      if (restoreInput) callbacks.current.onTranscript(originalInputRef.current);
+    }
+    setListening(false);
+    cancelAutoSend();
+  }, [cancelAutoSend]);
+
+  useEffect(() => {
+    voiceDraftRef.current = false;
+    setNotice("");
+    const pause = () => {
+      if (document.hidden) {
+        cancelRecording(false);
+        stopSpeaking();
+      }
+    };
+    document.addEventListener("visibilitychange", pause);
+    return () => {
+      document.removeEventListener("visibilitychange", pause);
+      cancelRecording(false);
+      stopSpeaking();
+    };
+  }, [scopeKey, cancelRecording, stopSpeaking]);
+
+  const startRecording = (input: string) => {
+    if (recognitionRef.current) return;
+    cancelAutoSend();
+    stopSpeaking();
+    setNotice("");
+    window.speechSynthesis?.getVoices();
+    const browser = window as SpeechWindow;
+    const Constructor = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+    if (!Constructor) {
+      setNotice("Voice input is not supported in this browser. You can still type your question.");
+      return;
+    }
+    const recognition = new Constructor();
+    originalInputRef.current = input;
+    recognitionRef.current = recognition;
+    recognition.lang = navigator.language || "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    let transcript = "";
+    recognition.onresult = (event) => {
+      if (recognitionRef.current !== recognition) return;
+      transcript = Array.from(event.results, (result) => result[0].transcript).join(" ").trim();
+      callbacks.current.onTranscript([input.trim(), transcript].filter(Boolean).join(" "));
+    };
+    recognition.onerror = (event) => {
+      if (recognitionRef.current !== recognition) return;
+      cancelAutoSend();
+      recognitionRef.current = null;
+      recognition.onresult = null;
+      recognition.onend = null;
+      recognition.onerror = null;
+      recognition.abort();
+      setListening(false);
+      setNotice(event.error === "not-allowed" || event.error === "service-not-allowed"
+        ? "Microphone access was denied. Allow microphone access in your browser, or type your question."
+        : "Voice input was interrupted. Review any transcript and send it manually, or try again.");
+    };
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      setListening(false);
+      if (!transcript) {
+        setNotice("No speech was detected. Try again or type your question.");
+        return;
+      }
+      voiceDraftRef.current = true;
+      const text = [input.trim(), transcript].filter(Boolean).join(" ");
+      if (text.length > 2000) {
+        setNotice("Transcript exceeds 2000 characters. Shorten it and send manually.");
+        return;
+      }
+      const deadline = Date.now() + 10000;
+      setSeconds(10);
+      timerRef.current = setInterval(() => {
+        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        if (remaining > 0) {
+          setSeconds(remaining);
+        } else {
+          cancelAutoSend();
+          if (document.hidden || !callbacks.current.onAutoSend()) {
+            setNotice("Automatic send was canceled. Your transcript is ready to send manually.");
+          }
+        }
+      }, 250);
+    };
+    try {
+      setListening(true);
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setListening(false);
+      setNotice("Could not start the microphone. Check your browser permissions and try again.");
+    }
+  };
+
+  const speakReply = (answer: string) => {
+    if (scopeKey !== currentScopeRef.current) return;
+    stopSpeaking();
+    const text = spokenText(answer);
+    if (!text) return;
+    if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") {
+      setNotice("Speech playback is unavailable in this browser. Your answer is shown in the chat.");
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = /[\u0D80-\u0DFF]/.test(text) ? "si-LK" : navigator.language || "en-US";
+    const localVoice = window.speechSynthesis.getVoices().find((voice) =>
+      voice.localService && voice.lang.split("-")[0] === utterance.lang.split("-")[0]);
+    if (!localVoice) {
+      setReplay(answer);
+      setNotice("No on-device voice is ready for this language. Enable a device voice, then tap Play answer.");
+      return;
+    }
+    utterance.voice = localVoice;
+    utteranceRef.current = utterance;
+    utterance.onend = () => {
+      if (utteranceRef.current !== utterance) return;
+      utteranceRef.current = null;
+      setSpeaking(false);
+    };
+    utterance.onerror = () => {
+      if (utteranceRef.current !== utterance) return;
+      utteranceRef.current = null;
+      setSpeaking(false);
+      setReplay(answer);
+      setNotice("Automatic playback was blocked or interrupted. Tap Play answer to try again.");
+    };
+    try {
+      setNotice("");
+      setSpeaking(true);
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      utteranceRef.current = null;
+      setSpeaking(false);
+      setReplay(answer);
+      setNotice("Automatic playback could not start. Tap Play answer to try again.");
+    }
+  };
+
+  return {
+    listening, seconds, notice, speaking, replay, voiceDraftRef,
+    startRecording, stopRecording: () => recognitionRef.current?.stop(),
+    cancelRecording, cancelAutoSend, stopSpeaking, speakReply,
+  };
+}

@@ -312,3 +312,28 @@ show provenance, not guaranteed accuracy.
 The Sources sidebar uses one **Add another paper** button below the workspace paper list (up to five papers). **Convert other files** remains available before and after upload and opens iLovePDF in a new tab.
 
 The chat composer keeps Reader/Author modes and mode-specific suggestions. Its input grows to five lines on desktop or four on mobile, then scrolls internally. Desktop Enter sends (Shift+Enter adds a line); below the desktop breakpoint Enter adds a line and the Send button submits. Search status appears below the input, with details under Help and a character count from 1,800 characters.
+
+### Voice questions and spoken answers
+
+Tap the microphone beside the chat input to dictate in your browser's language.
+Tap it again to finish. The editable transcript is automatically submitted after
+10 seconds; editing, choosing a suggestion, or Cancel auto-send stops the countdown.
+Send submits immediately, while Cancel recording restores the draft from before
+recording. Empty, interrupted and over-limit transcripts do not auto-submit.
+Switching papers/modes, hiding the browser tab or leaving the workspace cancels
+pending auto-send. Typed questions still use the normal Send workflow.
+
+Only completed answers to voice questions are spoken automatically. Stop speaking
+ends playback. If the browser blocks playback, Play answer allows a user-initiated
+retry. URLs and numeric citation markers are omitted from speech; citations remain
+visible in chat and exports. The app adds no paid transcription or speech-generation
+API calls and does not upload or retain audio on its backend. Browser speech may
+send microphone audio to the browser vendor; recognition is not guaranteed offline.
+Answer playback uses only voices reported by the browser as on-device, keeping
+paper-derived answers out of remote speech services. If no matching local voice
+is ready, the transcript stays visible and Play answer allows retry after enabling
+an appropriate device voice.
+Speech recognition requires a supported browser and microphone permission, and
+production must use HTTPS. Unsupported browsers retain normal typed chat. Recognition
+and available voices vary by browser, device and language; test real mobile devices
+before relying on hands-free playback.

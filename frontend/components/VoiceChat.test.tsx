@@ -1,0 +1,228 @@
+import React from "react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ChatPanel } from "./ChatPanel";
+import { streamChat } from "@/lib/api";
+import { spokenText, useVoiceChat } from "@/lib/useVoiceChat";
+
+vi.mock("@/lib/api", () => ({ streamChat: vi.fn() }));
+
+class FakeRecognition {
+  static instances: FakeRecognition[] = [];
+  lang = "";
+  continuous = false;
+  interimResults = false;
+  onresult: ((event: { results: { 0: { transcript: string } }[] }) => void) | null = null;
+  onend: (() => void) | null = null;
+  onerror: ((event: { error: string }) => void) | null = null;
+  start = vi.fn();
+  stop = vi.fn(() => this.onend?.());
+  abort = vi.fn();
+  constructor() { FakeRecognition.instances.push(this); }
+  result(text: string) { this.onresult?.({ results: [{ 0: { transcript: text } }] }); }
+}
+class FakeUtterance {
+  lang = "";
+  onend: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor(public text: string) {}
+}
+const synth = { speak: vi.fn(), cancel: vi.fn(), getVoices: vi.fn() };
+const doc = "a".repeat(64);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  synth.getVoices.mockReturnValue([{ localService: true, lang: navigator.language || "en-US" }]);
+  FakeRecognition.instances = [];
+  vi.stubGlobal("SpeechRecognition", FakeRecognition);
+  vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
+  vi.stubGlobal("speechSynthesis", synth);
+  vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function setup(scopeKey = "paper") {
+  const onTranscript = vi.fn();
+  const onAutoSend = vi.fn().mockReturnValue(true);
+  const hook = renderHook(({ scope }) => useVoiceChat({ scopeKey: scope, onTranscript, onAutoSend }), { initialProps: { scope: scopeKey } });
+  return { ...hook, onTranscript, onAutoSend };
+}
+function finishRecording(hook: ReturnType<typeof setup>, text = "Explain the methodology") {
+  act(() => hook.result.current.startRecording(""));
+  const recognition = FakeRecognition.instances.at(-1)!;
+  act(() => recognition.result(text));
+  act(() => hook.result.current.stopRecording());
+  return recognition;
+}
+
+it("shows a transcript and waits ten seconds after recognition ends before submitting once", () => {
+  const hook = setup();
+  act(() => hook.result.current.startRecording("Draft"));
+  const recognition = FakeRecognition.instances[0];
+  act(() => recognition.result("explain this"));
+  expect(hook.onTranscript).toHaveBeenLastCalledWith("Draft explain this");
+  act(() => vi.advanceTimersByTime(12000));
+  expect(hook.onAutoSend).not.toHaveBeenCalled();
+  act(() => hook.result.current.stopRecording());
+  expect(hook.result.current.seconds).toBe(10);
+  act(() => vi.advanceTimersByTime(9000));
+  expect(hook.result.current.seconds).toBe(1);
+  expect(hook.onAutoSend).not.toHaveBeenCalled();
+  act(() => vi.advanceTimersByTime(6000));
+  expect(hook.onAutoSend).toHaveBeenCalledTimes(1);
+});
+
+it("cancels countdown without discarding the transcript", () => {
+  const hook = setup();
+  finishRecording(hook);
+  act(() => hook.result.current.cancelAutoSend());
+  act(() => vi.advanceTimersByTime(15000));
+  expect(hook.onAutoSend).not.toHaveBeenCalled();
+  expect(hook.result.current.voiceDraftRef.current).toBe(true);
+  expect(hook.onTranscript).toHaveBeenLastCalledWith("Explain the methodology");
+});
+
+it("cancels pending sends on paper changes, hidden pages, and unmount", () => {
+  const hook = setup();
+  finishRecording(hook);
+  hook.rerender({ scope: "different-paper" });
+  act(() => vi.advanceTimersByTime(15000));
+  expect(hook.onAutoSend).not.toHaveBeenCalled();
+  finishRecording(hook);
+  vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  act(() => document.dispatchEvent(new Event("visibilitychange")));
+  act(() => vi.advanceTimersByTime(15000));
+  expect(hook.onAutoSend).not.toHaveBeenCalled();
+  vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  const recognition = finishRecording(hook);
+  hook.unmount();
+  act(() => recognition.onend?.());
+  act(() => vi.advanceTimersByTime(15000));
+  expect(hook.onAutoSend).not.toHaveBeenCalled();
+});
+
+it("restores the typed draft on recording cancellation and ignores late results", () => {
+  const hook = setup();
+  act(() => hook.result.current.startRecording("Existing draft"));
+  const recognition = FakeRecognition.instances[0];
+  act(() => recognition.result("new words"));
+  act(() => hook.result.current.cancelRecording());
+  expect(recognition.abort).toHaveBeenCalledTimes(1);
+  expect(hook.onTranscript).toHaveBeenLastCalledWith("Existing draft");
+  act(() => recognition.result("late words"));
+  expect(hook.onTranscript).toHaveBeenLastCalledWith("Existing draft");
+});
+
+it("does not send permission failures, empty speech or oversized transcripts", () => {
+  const hook = setup();
+  act(() => hook.result.current.startRecording(""));
+  const recognition = FakeRecognition.instances[0];
+  act(() => recognition.onerror?.({ error: "not-allowed" }));
+  act(() => recognition.onend?.());
+  expect(hook.result.current.notice).toContain("denied");
+  finishRecording(hook, "");
+  expect(hook.result.current.notice).toContain("No speech");
+  finishRecording(hook, "x".repeat(2001));
+  expect(hook.result.current.notice).toContain("Shorten");
+  act(() => vi.advanceTimersByTime(15000));
+  expect(hook.onAutoSend).not.toHaveBeenCalled();
+});
+
+it("preserves typed chat when recognition is unsupported", () => {
+  vi.stubGlobal("SpeechRecognition", undefined);
+  const hook = setup();
+  act(() => hook.result.current.startRecording("Typed draft"));
+  expect(hook.result.current.notice).toContain("not supported");
+  expect(hook.onTranscript).not.toHaveBeenCalled();
+  expect(hook.onAutoSend).not.toHaveBeenCalled();
+});
+
+it("speaks cleaned answers, stops playback, and offers retry if autoplay fails", () => {
+  const hook = setup();
+  act(() => hook.result.current.speakReply("**Finding** [1]: [Study](https://example.org) https://example.org/long"));
+  const utterance = synth.speak.mock.calls[0][0] as FakeUtterance;
+  expect(utterance.text).toBe("Finding : Study");
+  expect(hook.result.current.speaking).toBe(true);
+  act(() => utterance.onerror?.());
+  expect(hook.result.current.replay).toContain("Finding");
+  expect(hook.result.current.notice).toContain("Play answer");
+  act(() => hook.result.current.speakReply("Second answer"));
+  act(() => hook.result.current.stopSpeaking());
+  expect(synth.cancel).toHaveBeenCalled();
+  expect(hook.result.current.speaking).toBe(false);
+  expect(spokenText("Result [2, 3] with a source")).toBe("Result  with a source");
+});
+
+it("auto-submits a voice transcript and speaks its completed answer", async () => {
+  vi.mocked(streamChat).mockImplementation(async (_request, handlers) => {
+    handlers.onToken("**The method** uses attention. [1]");
+    handlers.onDone();
+  });
+  render(<ChatPanel docHash={doc} />);
+  const form = screen.getByRole("textbox").closest("form")!;
+  vi.spyOn(form, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+  fireEvent.click(screen.getByRole("button", { name: "Start voice question" }));
+  act(() => FakeRecognition.instances[0].result("Explain the methodology"));
+  fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
+  expect(screen.getByText(/Sending in 10 seconds/)).toBeDefined();
+  await act(async () => { vi.advanceTimersByTime(10000); });
+  expect(streamChat).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(streamChat).mock.calls[0][0].message).toBe("Explain the methodology");
+  expect(synth.speak).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Stop speaking" }));
+  expect(synth.cancel).toHaveBeenCalledTimes(1);
+});
+
+it("editing prevents automatic send but retains speech for the manual voice submission", async () => {
+  vi.mocked(streamChat).mockImplementation(async (_request, handlers) => { handlers.onToken("Answer"); handlers.onDone(); });
+  render(<ChatPanel docHash={doc} />);
+  fireEvent.click(screen.getByRole("button", { name: "Start voice question" }));
+  act(() => FakeRecognition.instances[0].result("Explain this"));
+  fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Explain the corrected topic" } });
+  await act(async () => { vi.advanceTimersByTime(15000); });
+  expect(streamChat).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await act(async () => {});
+  expect(streamChat).toHaveBeenCalledTimes(1);
+  expect(synth.speak).toHaveBeenCalledTimes(1);
+});
+
+it("does not read typed answers or unsuccessful voice responses aloud", async () => {
+  vi.mocked(streamChat).mockImplementation(async (_request, handlers) => { handlers.onToken("Typed answer"); handlers.onDone(); });
+  render(<ChatPanel docHash={doc} />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Typed question" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await act(async () => {});
+  expect(synth.speak).not.toHaveBeenCalled();
+  vi.mocked(streamChat).mockImplementation(async (_request, handlers) => { handlers.onToken("Partial answer"); handlers.onError("Search unavailable"); });
+  fireEvent.click(screen.getByRole("button", { name: "Start voice question" }));
+  act(() => FakeRecognition.instances[0].result("Voice question"));
+  fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await act(async () => {});
+  expect(synth.speak).not.toHaveBeenCalled();
+});
+
+it("never sends paper-derived answers to remote speech voices", () => {
+  const hook = setup();
+  synth.getVoices.mockReturnValue([{ localService: false, lang: navigator.language || "en-US" }]);
+  act(() => hook.result.current.speakReply("A paper-derived answer"));
+  expect(synth.speak).not.toHaveBeenCalled();
+  expect(hook.result.current.notice).toContain("on-device voice");
+  expect(hook.result.current.replay).toBe("A paper-derived answer");
+});
+
+it("does not speak late answers from a previous paper scope", () => {
+  const hook = setup();
+  const previousReply = hook.result.current.speakReply;
+  hook.rerender({ scope: "new-paper" });
+  act(() => previousReply("An answer about the previous paper"));
+  expect(synth.speak).not.toHaveBeenCalled();
+});

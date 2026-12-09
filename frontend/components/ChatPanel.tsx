@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Send,
+  Mic,
   Square,
   AlertCircle,
   Bot,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/api";
 import { SourceCard } from "./SourceCard";
 import { MarkdownRenderer } from "./MarkdownRenderer";
+import { useVoiceChat } from "@/lib/useVoiceChat";
 
 export interface MessageWithSources extends ChatMessage {
   id: string;
@@ -190,6 +192,18 @@ export function ChatPanel({
     : PERSONA_CHIPS[personaMode];
   const [isMobileSuggestionsOpen, setIsMobileSuggestionsOpen] = useState(false);
 
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const voice = useVoiceChat({
+    scopeKey: `${chatScope.join(":")}:${personaMode}`,
+    onTranscript: setInput,
+    onAutoSend: () => {
+      const form = formRef.current;
+      if (!form || !form.getClientRects().length) return false;
+      form.requestSubmit();
+      return true;
+    },
+  });
+
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
     const resize = () => {
@@ -223,6 +237,8 @@ export function ChatPanel({
   };
 
   const handleSelectChip = (fullText: string) => {
+    voice.cancelRecording(false);
+    voice.voiceDraftRef.current = false;
     setInput(fullText);
     textareaRef.current?.focus();
   };
@@ -301,7 +317,7 @@ export function ChatPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isStreaming || effectiveStatus !== "ready" || !docHash) return;
+    if (isStreaming || voice.listening || effectiveStatus !== "ready" || !docHash) return;
 
     const trimmed = input.trim();
     if (!trimmed) return;
@@ -312,6 +328,9 @@ export function ChatPanel({
     }
 
     setError(null);
+    voice.cancelAutoSend();
+    voice.stopSpeaking();
+    const speakResponse = voice.voiceDraftRef.current;
 
     const userMessageText = input;
     const userMsg: MessageWithSources = {
@@ -406,6 +425,8 @@ export function ChatPanel({
               ? { ...message, content: completedContent, sources: completedSources, verification: completedVerification }
               : message));
             onConversationComplete?.(completedMessages);
+            voice.voiceDraftRef.current = false;
+            if (speakResponse && !document.hidden) voice.speakReply(completedContent);
             setIsStreaming(false);
             abortControllerRef.current = null;
           },
@@ -851,14 +872,32 @@ export function ChatPanel({
 
       {/* Input area */}
       <form
+        ref={formRef}
         onSubmit={handleSubmit}
         className="p-2.5 sm:p-4 border-t border-border-subtle bg-surface-panel flex-shrink-0 w-full"
       >
+        <div className="mb-2 space-y-1 text-xs text-text-secondary" aria-live="polite">
+          {voice.listening && <div className="flex flex-wrap items-center gap-2">
+            <span>Listening… Tap the mic to finish.</span>
+            <button type="button" onClick={() => voice.cancelRecording()} className="min-h-[44px] px-2 underline">Cancel recording</button>
+          </div>}
+          {voice.seconds !== null && <div className="flex flex-wrap items-center gap-2">
+            <span>Sending in {voice.seconds} seconds… Edit to cancel auto-send.</span>
+            <button type="button" onClick={voice.cancelAutoSend} className="min-h-[44px] px-2 underline">Cancel auto-send</button>
+          </div>}
+          {voice.notice && <p>{voice.notice}</p>}
+          {voice.speaking && <button type="button" onClick={voice.stopSpeaking} className="min-h-[44px] px-2 underline">Stop speaking</button>}
+          {voice.replay && <button type="button" onClick={() => voice.speakReply(voice.replay)} className="min-h-[44px] px-2 underline">Play answer</button>}
+        </div>
         <div className="relative flex items-end gap-2 w-full">
           <textarea
             ref={textareaRef}
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              voice.cancelAutoSend();
+              if (!e.target.value.trim()) voice.voiceDraftRef.current = false;
+              setInput(e.target.value);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(min-width: 1024px)").matches) {
                 e.preventDefault();
@@ -876,12 +915,24 @@ export function ChatPanel({
                 ? "Ask across the selected papers..."
                 : "Ask any question about this paper..."
             }
-            disabled={isStreaming || effectiveStatus !== "ready"}
+            disabled={isStreaming || voice.listening || effectiveStatus !== "ready"}
             maxLength={2000}
             rows={1}
             aria-label="Question about selected papers"
             className="flex-1 min-w-0 min-h-[44px] lg:min-h-[74px] max-h-[calc(4lh+1.25rem+2px)] sm:max-h-[calc(4lh+1.5rem+2px)] lg:max-h-[calc(5lh+1.5rem+2px)] overflow-y-auto leading-6 sm:leading-6 resize-none rounded-2xl border border-border-subtle p-2.5 sm:p-3 text-base sm:text-sm focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue disabled:bg-surface-elevated disabled:text-slate-600 dark:disabled:text-slate-300 placeholder:text-slate-500 dark:placeholder:text-slate-400 bg-surface-panel text-text-primary shadow-sm"
           />
+
+          <button
+            type="button"
+            aria-label={voice.listening ? "Stop recording" : "Start voice question"}
+            aria-pressed={voice.listening}
+            title="Browser speech may send audio to your browser vendor. Stop recording to review your transcript for 10 seconds before auto-send."
+            disabled={isStreaming || effectiveStatus !== "ready"}
+            onClick={() => voice.listening ? voice.stopRecording() : voice.startRecording(input)}
+            className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full border border-border-subtle disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent-blue ${voice.listening ? "bg-red-600 text-white" : "bg-surface-pill text-text-primary"}`}
+          >
+            {voice.listening ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          </button>
 
           {isStreaming ? (
             <button
@@ -895,7 +946,7 @@ export function ChatPanel({
           ) : (
             <button
               type="submit"
-              disabled={isStreaming || effectiveStatus !== "ready" || !input.trim()}
+              disabled={isStreaming || voice.listening || effectiveStatus !== "ready" || !input.trim()}
               aria-label="Send message"
               className="p-3 bg-blue-600 hover:bg-blue-700 dark:bg-accent-blue dark:hover:bg-blue-400 dark:text-black disabled:opacity-50 disabled:hover:bg-blue-600 dark:disabled:hover:bg-accent-blue text-white rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 flex items-center justify-center flex-shrink-0 min-h-[44px] min-w-[44px] shadow-sm"
             >
@@ -905,7 +956,7 @@ export function ChatPanel({
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-text-muted">
           <label className={`inline-flex items-center gap-2 min-h-[44px] cursor-pointer ${webSearch ? "text-blue-600 dark:text-accent-blue" : "text-text-secondary"}`}>
-            <input type="checkbox" checked={webSearch} disabled={isStreaming || effectiveStatus !== "ready"}
+            <input type="checkbox" checked={webSearch} disabled={isStreaming || voice.listening || effectiveStatus !== "ready"}
               onChange={(event) => setWebSearch(event.target.checked)} />
             Search the web
           </label>
@@ -917,7 +968,10 @@ export function ChatPanel({
             <p className="absolute bottom-full right-0 z-10 mb-2 w-64 max-w-[70vw] rounded-xl border border-border-subtle bg-surface-panel p-3 shadow-lg text-xs leading-relaxed">
               Enhance your paper answer with web research. Selected papers and recent chat help
               form a short search query; paper text and chat history are not sent to web search.
-              Web search uses additional API credits.
+              Web search uses additional API credits. Voice uses browser speech services,
+              which may send audio to your browser vendor. Stop recording to review the
+              transcript for 10 seconds; editing cancels auto-send. Voice questions receive
+              spoken answers automatically when an on-device voice is available.
             </p>
           </details>
           {input.length >= 1800 && <span className="font-mono" aria-live="polite">{input.length}/2000</span>}
