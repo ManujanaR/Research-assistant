@@ -52,12 +52,7 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
   const [speaking, setSpeaking] = useState(false);
   const [replay, setReplay] = useState("");
   const [allVoices, setAllVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [allowOnlineVoices, setAllowOnlineVoices] = useState(false);
-  const allowOnlineRef = useRef(false);
   const [playbackLanguage, setPlaybackLanguage] = useState("");
-  const [selectedVoiceURI, setSelectedVoiceURI] = useState("");
-  const selectedVoiceRef = useRef(selectedVoiceURI);
-  selectedVoiceRef.current = selectedVoiceURI;
 
   useEffect(() => {
     const synthesis = window.speechSynthesis;
@@ -70,18 +65,12 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
   }, []);
 
   const languageCode = (lang: string) => lang.toLowerCase().replace(/_/g, "-").split("-")[0];
-  const allowedVoices = allVoices.filter((voice) => voice.localService || allowOnlineVoices);
-  const compatibleVoices = allowedVoices.filter((voice) => languageCode(voice.lang) === languageCode(playbackLanguage));
-  const chosenVoice = compatibleVoices.find((voice) => voice.voiceURI === selectedVoiceURI)
-    ?? compatibleVoices.find((voice) => voice.localService) ?? compatibleVoices.find((voice) => voice.default) ?? compatibleVoices[0];
+  const compatibleVoices = allVoices.filter((voice) => languageCode(voice.lang) === languageCode(playbackLanguage));
+  const chosenVoice = compatibleVoices.find((voice) => voice.localService)
+    ?? compatibleVoices.find((voice) => voice.default) ?? compatibleVoices[0];
   const canReplay = Boolean(chosenVoice) && !listening && !speaking;
-  const playbackHint = !replay ? "" : chosenVoice
-    ? "A compatible voice is ready. Tap Play answer."
-    : !allowOnlineVoices && allVoices.some((voice) => !voice.localService && languageCode(voice.lang) === languageCode(playbackLanguage))
-      ? "Only online voices are available for this language. Enable Allow online voices to use them, or install a local voice."
-      : allowedVoices.length === 0
-        ? "No permitted voices are available. Enable a speech voice in your device settings, then reload this page."
-        : `No permitted voice supports ${playbackLanguage}. Enable a voice for that language in your device settings, then reload.`;
+  const playbackHint = replay && !chosenVoice
+    ? `No voice is available for ${playbackLanguage}. Enable a device voice or try another browser.` : "";
 
   const recognitionRef = useRef<Recognition | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -109,15 +98,6 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
     setSpeaking(false);
     setReplay("");
   }, []);
-
-  const changeOnlineVoices = (allowed: boolean) => {
-    allowOnlineRef.current = allowed;
-    setAllowOnlineVoices(allowed);
-    if (!allowed && utteranceRef.current?.voice?.localService === false) {
-      stopSpeaking();
-      setNotice("Online voice playback stopped.");
-    }
-  };
 
   const cancelRecording = useCallback((restoreInput = true) => {
     const recognition = recognitionRef.current;
@@ -238,6 +218,7 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
     stopSpeaking();
     const text = spokenText(answer);
     if (!text) return;
+    setReplay(answer);
     if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") {
       setNotice("Speech playback is unavailable in this browser. Your answer is shown in the chat.");
       return;
@@ -247,10 +228,9 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
     setPlaybackLanguage(utterance.lang);
     const voices = window.speechSynthesis.getVoices();
     setAllVoices(voices);
-    const compatible = voices.filter((voice) => (voice.localService || allowOnlineRef.current)
-      && languageCode(voice.lang) === languageCode(utterance.lang));
-    const playbackVoice = compatible.find((voice) => voice.voiceURI === selectedVoiceRef.current)
-      ?? compatible.find((voice) => voice.localService) ?? compatible.find((voice) => voice.default) ?? compatible[0];
+    const compatible = voices.filter((voice) => languageCode(voice.lang) === languageCode(utterance.lang));
+    const playbackVoice = compatible.find((voice) => voice.localService)
+      ?? compatible.find((voice) => voice.default) ?? compatible[0];
     if (!playbackVoice) {
       setReplay(answer);
       setNotice("");
@@ -268,7 +248,7 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
       utteranceRef.current = null;
       setSpeaking(false);
       setReplay(answer);
-      setNotice("Automatic playback was blocked or interrupted. Tap Play answer to try again.");
+      setNotice("Automatic playback was blocked or interrupted. Tap Speak to try again.");
     };
     try {
       setNotice("");
@@ -278,15 +258,14 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
       utteranceRef.current = null;
       setSpeaking(false);
       setReplay(answer);
-      setNotice("Automatic playback could not start. Tap Play answer to try again.");
+      setNotice("Automatic playback could not start. Tap Speak to try again.");
     }
   };
 
   return {
     listening, seconds, notice, speaking, replay, voiceDraftRef,
-    allowOnlineVoices, setAllowOnlineVoices: changeOnlineVoices,
-    compatibleVoices, selectedVoiceURI: chosenVoice?.voiceURI ?? "", setSelectedVoiceURI,
     canReplay, playbackHint,
+    stopPlayback: () => { const answer = replay; stopSpeaking(); setReplay(answer); },
     startRecording, stopRecording: () => recognitionRef.current?.stop(),
     cancelRecording, cancelAutoSend: () => cancelRecording(false), stopSpeaking, speakReply,
   };

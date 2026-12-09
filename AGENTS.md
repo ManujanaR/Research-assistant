@@ -202,15 +202,14 @@ When you finish a task, report what changed, what you tested, and anything you w
   recognition update. After the pause, stop recording and submit once, with no
   second countdown. Editing or cancellation stops recording and auto-send.
   Paper/mode changes, hidden browser tabs, and unmounts must cancel pending sends and stop recording.
-- Default to localService voices for answer playback. A per-chat Allow online
-  voices setting, off by default, explicitly authorizes sending the answer text
-  (potentially including paper details) to the browser's speech provider. Disclose
-  that transmission beside the setting. This is a narrow exception to the external
-  transmission restrictions above; never attach raw papers or chat history.
-  Disabling the setting must stop any ongoing online playback. Detect voices at
-  mount and on voiceschanged, allow selection among compatible permitted voices,
-  and disable playback while none
-  is available with a clear message about enabling a device voice.
+- Prefer compatible localService voices, falling back automatically to compatible
+  online browser voices. The user explicitly authorized online answer playback by
+  default without a checkbox. This is a narrow exception to external transmission
+  restrictions: answer text (potentially containing paper details) may go to the
+  browser's speech provider; never attach raw papers or conversation history.
+  Keep the disclosure in Help. Hide voice settings; use a single Speak/Stop speaking
+  control. Detect voices at mount and on voiceschanged; disable Speak and show a
+  short error when no compatible voice is available.
 - Automatically speak only successful answers to voice submissions. Preserve written
   citations, omit URLs/citation markers from speech, and provide Stop plus a manual
   playback retry when automatic playback fails. Typed chat must work without voice.

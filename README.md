@@ -324,21 +324,22 @@ recording restores the draft from before recording. Empty, interrupted and over-
 Switching papers/modes, hiding the browser tab or leaving the workspace cancels
 pending auto-send. Typed questions still use the normal Send workflow.
 
-Only completed answers to voice questions are spoken automatically. Stop speaking
-ends playback. If the browser blocks playback, Play answer allows a user-initiated
-retry. URLs and numeric citation markers are omitted from speech; citations remain
-visible in chat and exports. The app adds no paid transcription or speech-generation
-API calls and does not upload or retain audio on its backend. Browser speech may
-send microphone audio to the browser vendor; recognition is not guaranteed offline.
-Answer playback defaults to voices reported by the browser as on-device. If no
-compatible permitted voice is ready, the written answer stays visible and Play
-answer is disabled. The Answer voice selector updates as voices become available.
-Online voices are available only through **Allow online voices** beside the selector. It is off by default for each chat panel and is not persisted. Enabling
-it permits answer text, potentially including paper details, to be sent to the
-browser's speech provider. Voice options identify On-device versus Online. Local
-voices remain preferred unless another voice is selected. Disabling the setting
-stops active online playback immediately. This adds no OpenAI speech API calls;
-ordinary chat and optional web research still incur their existing usage.
+Only completed answers to voice questions are spoken automatically. A single
+**Speak / Stop speaking** control allows replay or interruption; typed questions
+remain silent unless a voice answer is replayed. The app automatically chooses a
+compatible local voice first, then a compatible online voice. Online voices are
+enabled by default, with no voice selector or checkbox in the composer. Help
+explains that online playback may transmit answer text, including paper details,
+to the browser's speech provider. No raw PDFs or conversation history are attached.
+
+If playback is blocked, Speak allows a user-initiated retry. If no compatible voice
+is available, Speak is disabled and a short message explains the problem. The voice
+list updates when browser voices become available. URLs and numeric citation markers
+are omitted from speech; citations stay visible in chat and exports. The app adds
+no OpenAI speech API calls and does not upload or retain microphone audio on its
+backend. Browser recognition may send microphone audio to the browser vendor and
+is not guaranteed offline. Ordinary chat and optional web research still incur
+their existing usage.
 Speech recognition requires a supported browser and microphone permission, and
 production must use HTTPS. Unsupported browsers retain normal typed chat. Recognition
 and available voices vary by browser, device and language; test real mobile devices

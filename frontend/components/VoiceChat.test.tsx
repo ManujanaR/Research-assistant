@@ -169,7 +169,7 @@ it("speaks cleaned answers, stops playback, and offers retry if autoplay fails",
   expect(hook.result.current.speaking).toBe(true);
   act(() => utterance.onerror?.());
   expect(hook.result.current.replay).toContain("Finding");
-  expect(hook.result.current.notice).toContain("Play answer");
+  expect(hook.result.current.notice).toContain("Speak");
   act(() => hook.result.current.speakReply("Second answer"));
   act(() => hook.result.current.stopSpeaking());
   expect(synth.cancel).toHaveBeenCalled();
@@ -232,14 +232,13 @@ it("does not read typed answers or unsuccessful voice responses aloud", async ()
   expect(synth.speak).not.toHaveBeenCalled();
 });
 
-it("never sends paper-derived answers to remote speech voices", () => {
+it("uses an online voice automatically when no local voice is available", () => {
+  const online = { localService: false, lang: navigator.language, voiceURI: "online", name: "Google English" };
+  synth.getVoices.mockReturnValue([online]);
   const hook = setup();
-  synth.getVoices.mockReturnValue([{ localService: false, lang: navigator.language || "en-US" }]);
   act(() => hook.result.current.speakReply("A paper-derived answer"));
-  expect(synth.speak).not.toHaveBeenCalled();
-  expect(hook.result.current.playbackHint).toContain("Only online voices");
-  expect(hook.result.current.canReplay).toBe(false);
-  expect(hook.result.current.replay).toBe("A paper-derived answer");
+  expect(synth.speak).toHaveBeenCalledTimes(1);
+  expect(synth.speak.mock.calls[0][0].voice).toEqual(online);
 });
 
 it("does not speak late answers from a previous paper scope", () => {
@@ -284,12 +283,12 @@ it("enables replay when local voices arrive later and removes the voice listener
   const hook = setup();
   act(() => hook.result.current.speakReply("Answer"));
   expect(hook.result.current.canReplay).toBe(false);
-  expect(hook.result.current.playbackHint).toContain("No permitted voices");
+  expect(hook.result.current.playbackHint).toContain("No voice is available");
   const refresh = synth.addEventListener.mock.calls[0][1] as () => void;
   synth.getVoices.mockReturnValue([{ localService: true, lang: navigator.language, voiceURI: "late-voice", name: "Installed voice" }]);
   act(() => refresh());
   expect(hook.result.current.canReplay).toBe(true);
-  expect(hook.result.current.playbackHint).toContain("voice is ready");
+  expect(hook.result.current.playbackHint).toBe("");
   act(() => hook.result.current.speakReply(hook.result.current.replay));
   expect(synth.speak).toHaveBeenCalledTimes(1);
   expect(synth.speak.mock.calls[0][0].voice.voiceURI).toBe("late-voice");
@@ -297,18 +296,16 @@ it("enables replay when local voices arrive later and removes the voice listener
   expect(synth.removeEventListener).toHaveBeenCalledWith("voiceschanged", refresh);
 });
 
-it("uses the selected compatible local voice and excludes remote or wrong-language voices", () => {
+it("prefers a compatible local voice over online and wrong-language voices", () => {
+  const local = { localService: true, lang: navigator.language, voiceURI: "local", name: "Device voice" };
   synth.getVoices.mockReturnValue([
-    { localService: false, lang: navigator.language, voiceURI: "remote", name: "Remote" },
-    { localService: true, lang: navigator.language, voiceURI: "first", name: "First" },
-    { localService: true, lang: navigator.language, voiceURI: "second", name: "Second" },
+    { localService: false, lang: navigator.language, voiceURI: "remote", name: "Remote", default: true },
     { localService: true, lang: "ja-JP", voiceURI: "japanese", name: "Japanese" },
+    local,
   ]);
   const hook = setup();
-  expect(hook.result.current.compatibleVoices.map(voice => voice.voiceURI)).toEqual(["first", "second"]);
-  act(() => hook.result.current.setSelectedVoiceURI("second"));
   act(() => hook.result.current.speakReply("English answer"));
-  expect(synth.speak.mock.calls[0][0].voice.voiceURI).toBe("second");
+  expect(synth.speak.mock.calls[0][0].voice).toEqual(local);
 });
 
 it("disables Play answer in the UI until a compatible voice becomes ready", async () => {
@@ -322,9 +319,9 @@ it("disables Play answer in the UI until a compatible voice becomes ready", asyn
   fireEvent.click(screen.getByRole("button", { name: "Start voice question" }));
   act(() => FakeRecognition.instances[0].result("Question"));
   await act(async () => { vi.advanceTimersByTime(3000); });
-  const play = screen.getByRole("button", { name: "Play answer" }) as HTMLButtonElement;
+  const play = screen.getByRole("button", { name: "Speak" }) as HTMLButtonElement;
   expect(play.disabled).toBe(true);
-  expect((screen.getByRole("combobox", { name: "Answer voice" }) as HTMLSelectElement).disabled).toBe(true);
+  expect(screen.queryByRole("combobox", { name: "Answer voice" })).toBeNull();
   fireEvent.click(play);
   expect(synth.speak).not.toHaveBeenCalled();
   synth.getVoices.mockReturnValue([{ localService: true, lang: navigator.language, voiceURI: "ready", name: "Device voice" }]);
@@ -339,31 +336,11 @@ it("explains missing language voices without enabling an incompatible one", () =
   const hook = setup();
   act(() => hook.result.current.speakReply("සිංහල පිළිතුර"));
   expect(hook.result.current.canReplay).toBe(false);
-  expect(hook.result.current.compatibleVoices).toHaveLength(0);
   expect(hook.result.current.playbackHint).toContain("si-LK");
   expect(synth.speak).not.toHaveBeenCalled();
 });
 
-it("permits remote speech only after opt-in and stops it immediately when disabled", () => {
-  const online = { localService: false, lang: navigator.language, voiceURI: "google-en", name: "Google English" };
-  synth.getVoices.mockReturnValue([online]);
-  const hook = setup();
-  expect(hook.result.current.allowOnlineVoices).toBe(false);
-  act(() => hook.result.current.speakReply("Paper-derived answer"));
-  expect(synth.speak).not.toHaveBeenCalled();
-  const pendingReply = hook.result.current.speakReply;
-  act(() => hook.result.current.setAllowOnlineVoices(true));
-  expect(hook.result.current.canReplay).toBe(true);
-  act(() => pendingReply("Paper-derived answer"));
-  expect(synth.speak.mock.calls[0][0].voice).toEqual(online);
-  act(() => hook.result.current.setAllowOnlineVoices(false));
-  expect(synth.cancel).toHaveBeenCalledTimes(1);
-  act(() => pendingReply("Another answer"));
-  expect(synth.speak).toHaveBeenCalledTimes(1);
-  expect(hook.result.current.canReplay).toBe(false);
-});
-
-it("offers online voices in the UI only after the explicit setting is enabled", async () => {
+it("shows only one playback button and retains replay after stopping online speech", async () => {
   synth.getVoices.mockReturnValue([{ localService: false, lang: navigator.language, voiceURI: "google-en", name: "Google English" }]);
   vi.mocked(streamChat).mockImplementation(async (_request, handlers) => { handlers.onToken("Answer"); handlers.onDone(); });
   render(<ChatPanel docHash={doc} />);
@@ -371,12 +348,13 @@ it("offers online voices in the UI only after the explicit setting is enabled", 
   act(() => FakeRecognition.instances[0].result("Question"));
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await act(async () => {});
-  const play = screen.getByRole("button", { name: "Play answer" }) as HTMLButtonElement;
-  expect(play.disabled).toBe(true);
-  expect(screen.getByText(/Online voices may send answer text/)).toBeDefined();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Allow online voices" }));
-  expect(play.disabled).toBe(false);
-  expect(screen.getByRole("option", { name: /Google English.*Online/ })).toBeDefined();
-  fireEvent.click(play);
   expect(synth.speak).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("combobox", { name: "Answer voice" })).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: "Allow online voices" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Speak" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Stop speaking" }));
+  expect(synth.cancel).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Speak" }));
+  expect(synth.speak).toHaveBeenCalledTimes(2);
+  expect(screen.getByText(/online voices are enabled automatically/)).toBeDefined();
 });
