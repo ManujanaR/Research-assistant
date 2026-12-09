@@ -310,3 +310,5 @@ Keep Search the web off for paper-only questions to avoid search usage. Citation
 show provenance, not guaranteed accuracy.
 
 The Sources sidebar uses one **Add another paper** button below the workspace paper list (up to five papers). **Convert other files** remains available before and after upload and opens iLovePDF in a new tab.
+
+The chat composer keeps Reader/Author modes and mode-specific suggestions. Its input grows to five lines on desktop or four on mobile, then scrolls internally. Desktop Enter sends (Shift+Enter adds a line); below the desktop breakpoint Enter adds a line and the Send button submits. Search status appears below the input, with details under Help and a character count from 1,800 characters.

@@ -191,6 +191,18 @@ export function ChatPanel({
   const [isMobileSuggestionsOpen, setIsMobileSuggestionsOpen] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    const resize = () => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.style.height = "auto";
+      textarea.style.height = `${textarea.scrollHeight}px`;
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, [input]);
+
   const readerTabRef = useRef<HTMLButtonElement | null>(null);
   const authorTabRef = useRef<HTMLButtonElement | null>(null);
 
@@ -719,7 +731,7 @@ export function ChatPanel({
       {effectiveStatus === "ready" && (
         <div
           data-testid="suggestion-chips-bar"
-          className="flex items-center justify-between gap-2 px-3 sm:px-4 py-1.5 border-t border-border-subtle bg-surface-panel flex-shrink-0 h-10 max-h-12 min-h-[40px] overflow-hidden"
+          className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-t border-border-subtle bg-surface-panel flex-shrink-0"
         >
           {/* Accessible Mode Toggle (role="tablist") */}
           <div
@@ -737,7 +749,7 @@ export function ChatPanel({
               tabIndex={personaMode === "reader" ? 0 : -1}
               onClick={() => setPersonaMode("reader")}
               onKeyDown={(e) => handlePersonaKeyDown(e, "reader")}
-              className={`px-2.5 py-0.5 rounded-md text-xs font-medium transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-blue ${
+              className={`min-h-[44px] lg:min-h-0 px-2.5 py-0.5 rounded-md text-xs font-medium transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-blue ${
                 personaMode === "reader"
                   ? "bg-surface-panel text-blue-600 dark:text-accent-blue shadow-xs font-semibold"
                   : "text-text-muted hover:text-text-secondary"
@@ -754,7 +766,7 @@ export function ChatPanel({
               tabIndex={personaMode === "author" ? 0 : -1}
               onClick={() => setPersonaMode("author")}
               onKeyDown={(e) => handlePersonaKeyDown(e, "author")}
-              className={`px-2.5 py-0.5 rounded-md text-xs font-medium transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-blue ${
+              className={`min-h-[44px] lg:min-h-0 px-2.5 py-0.5 rounded-md text-xs font-medium transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-blue ${
                 personaMode === "author"
                   ? "bg-surface-panel text-blue-600 dark:text-accent-blue shadow-xs font-semibold"
                   : "text-text-muted hover:text-text-secondary"
@@ -764,11 +776,22 @@ export function ChatPanel({
             </button>
           </div>
 
+          <button
+            type="button"
+            data-testid="mobile-suggestions-toggle"
+            onClick={() => setIsMobileSuggestionsOpen((prev) => !prev)}
+            aria-expanded={isMobileSuggestionsOpen}
+            aria-label="Toggle suggestions"
+            className="lg:hidden inline-flex items-center gap-1 px-3 min-h-[44px] rounded-lg text-xs text-text-secondary hover:bg-surface-pill focus-visible:ring-2 focus-visible:ring-accent-blue"
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Suggestions
+          </button>
+
           {/* Desktop Single Row of Short Chip Labels */}
           <div
             id={personaMode === "reader" ? "chips-reader-panel" : "chips-author-panel"}
             data-testid="desktop-suggestion-chips"
-            className="hidden lg:flex items-center gap-1.5 flex-1 min-w-0 justify-end"
+            className="hidden lg:flex flex-wrap items-center gap-1.5 flex-1 min-w-0 justify-end"
           >
             {suggestionChips.map((chip) => (
               <button
@@ -831,22 +854,13 @@ export function ChatPanel({
         onSubmit={handleSubmit}
         className="p-2.5 sm:p-4 border-t border-border-subtle bg-surface-panel flex-shrink-0 w-full"
       >
-        <label className="flex items-center gap-2 mb-2 text-xs text-text-secondary">
-          <input type="checkbox" checked={webSearch} disabled={isStreaming}
-            onChange={(event) => setWebSearch(event.target.checked)} />
-          Search the web
-        </label>
-        {webSearch && <p className="mb-2 text-xs text-text-muted">
-          Enhance your paper answer with web research. Selected papers and recent chat help
-          form a short search query; paper text and chat history are not sent to web search.
-        </p>}
         <div className="relative flex items-end gap-2 w-full">
           <textarea
             ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(min-width: 1024px)").matches) {
                 e.preventDefault();
                 void handleSubmit(e);
               }
@@ -864,8 +878,9 @@ export function ChatPanel({
             }
             disabled={isStreaming || effectiveStatus !== "ready"}
             maxLength={2000}
-            rows={2}
-            className="flex-1 min-w-0 resize-none rounded-2xl border border-border-subtle p-2.5 sm:p-3 text-base sm:text-sm focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue disabled:bg-surface-elevated disabled:text-slate-600 dark:disabled:text-slate-300 placeholder:text-slate-500 dark:placeholder:text-slate-400 bg-surface-panel text-text-primary shadow-sm"
+            rows={1}
+            aria-label="Question about selected papers"
+            className="flex-1 min-w-0 min-h-[44px] lg:min-h-[74px] max-h-[calc(4lh+1.25rem+2px)] sm:max-h-[calc(4lh+1.5rem+2px)] lg:max-h-[calc(5lh+1.5rem+2px)] overflow-y-auto leading-6 sm:leading-6 resize-none rounded-2xl border border-border-subtle p-2.5 sm:p-3 text-base sm:text-sm focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue disabled:bg-surface-elevated disabled:text-slate-600 dark:disabled:text-slate-300 placeholder:text-slate-500 dark:placeholder:text-slate-400 bg-surface-panel text-text-primary shadow-sm"
           />
 
           {isStreaming ? (
@@ -888,32 +903,24 @@ export function ChatPanel({
             </button>
           )}
         </div>
-        <div className="flex justify-between items-center mt-2 px-1 text-[11px] text-text-muted min-w-0">
-          <div className="flex items-center gap-2 truncate mr-2 min-w-0">
-            {effectiveStatus === "ready" && messages.length > 0 && (
-              <button
-                type="button"
-                data-testid="mobile-suggestions-toggle"
-                onClick={() => setIsMobileSuggestionsOpen((prev) => !prev)}
-                aria-expanded={isMobileSuggestionsOpen}
-                aria-label="Toggle suggestions"
-                className="lg:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 dark:bg-accent-blue/10 text-blue-600 dark:text-accent-blue hover:bg-blue-100 dark:hover:bg-accent-blue/20 font-medium transition-colors border border-blue-200 dark:border-accent-blue/30 flex-shrink-0"
-              >
-                <Sparkles className="w-3 h-3" />
-                <span>Suggestions</span>
-              </button>
-            )}
-            {chatScope.length > 0 ? (
-              <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-pill border border-border-subtle text-text-secondary font-medium flex-shrink-0">
-                <Sparkles className="w-3 h-3 text-accent-blue" />
-                {chatScope.length} {chatScope.length === 1 ? "paper" : "papers"} selected
-              </span>
-            ) : null}
-            <span className="hidden sm:inline truncate">
-              Strictly depends on selected {chatScope.length === 1 ? "PDF" : "PDFs"}
-            </span>
-          </div>
-          <span className="flex-shrink-0 font-mono text-[11px] ml-auto">{input.length}/2000</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-text-muted">
+          <label className={`inline-flex items-center gap-2 min-h-[44px] cursor-pointer ${webSearch ? "text-blue-600 dark:text-accent-blue" : "text-text-secondary"}`}>
+            <input type="checkbox" checked={webSearch} disabled={isStreaming || effectiveStatus !== "ready"}
+              onChange={(event) => setWebSearch(event.target.checked)} />
+            Search the web
+          </label>
+          <span role="status" className="min-w-0">
+            {chatScope.length} {chatScope.length === 1 ? "paper" : "papers"} selected · {webSearch ? "Paper + web" : "Paper only"}
+          </span>
+          <details className="relative ml-auto">
+            <summary aria-label="About web search" className="cursor-pointer min-h-[44px] inline-flex items-center px-2 rounded focus-visible:ring-2 focus-visible:ring-accent-blue">Help</summary>
+            <p className="absolute bottom-full right-0 z-10 mb-2 w-64 max-w-[70vw] rounded-xl border border-border-subtle bg-surface-panel p-3 shadow-lg text-xs leading-relaxed">
+              Enhance your paper answer with web research. Selected papers and recent chat help
+              form a short search query; paper text and chat history are not sent to web search.
+              Web search uses additional API credits.
+            </p>
+          </details>
+          {input.length >= 1800 && <span className="font-mono" aria-live="polite">{input.length}/2000</span>}
         </div>
       </form>
     </div>

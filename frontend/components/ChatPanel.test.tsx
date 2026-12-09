@@ -88,3 +88,53 @@ it("sends explicit web mode and renders provider source links", async () => {
   expect(source.getAttribute("href")).toBe("https://example.org/paper");
   expect(source.getAttribute("rel")).toContain("noopener");
 });
+
+it("grows the input as text changes, shrinks after sending, and shows the count near the limit", async () => {
+  vi.mocked(streamChat).mockImplementation(async (_request, handlers) => { handlers.onDone(); });
+  render(<ChatPanel docHash={a} />);
+  const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+  Object.defineProperty(input, "scrollHeight", { configurable: true, get: () => input.value.length > 50 ? 160 : 44 });
+  fireEvent.change(input, { target: { value: "A long research question. ".repeat(5) } });
+  expect(input.style.height).toBe("160px");
+  expect(screen.queryByText(/\/2000/)).toBeNull();
+  fireEvent.change(input, { target: { value: "q".repeat(1800) } });
+  expect(screen.getByText("1800/2000")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() => expect(input.value).toBe(""));
+  expect(input.style.height).toBe("44px");
+  expect(input.className).toContain("max-h-");
+});
+
+it("preserves mobile Enter and IME composition, while desktop Enter sends", async () => {
+  const originalMatchMedia = window.matchMedia;
+  const matchMedia = vi.fn().mockReturnValue({ matches: false });
+  window.matchMedia = matchMedia;
+  vi.mocked(streamChat).mockImplementation(async (_request, handlers) => { handlers.onDone(); });
+  try {
+    render(<ChatPanel docHash={a} />);
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "Question" } });
+    expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(true);
+    expect(streamChat).not.toHaveBeenCalled();
+    matchMedia.mockReturnValue({ matches: true });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+    expect(streamChat).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(streamChat).toHaveBeenCalledTimes(1));
+  } finally {
+    window.matchMedia = originalMatchMedia;
+  }
+});
+
+it("keeps modes, mobile suggestions and web status available", () => {
+  render(<ChatPanel docHash={a} />);
+  expect(screen.getByRole("tab", { name: "Reader" })).toBeDefined();
+  fireEvent.click(screen.getByRole("tab", { name: "Author" }));
+  expect(screen.getByRole("tab", { name: "Author" }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Toggle suggestions" }));
+  expect(screen.getByTestId("mobile-suggestions-panel")).toBeDefined();
+  expect(screen.getByText("1 paper selected · Paper only")).toBeDefined();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Search the web" }));
+  expect(screen.getByText("1 paper selected · Paper + web")).toBeDefined();
+});

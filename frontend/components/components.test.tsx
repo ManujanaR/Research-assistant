@@ -1019,7 +1019,7 @@ describe("Frontend UI Components", () => {
           />
         );
 
-        expect(screen.getByText("2 papers selected")).toBeDefined();
+        expect(screen.getByText("2 papers selected · Paper only")).toBeDefined();
         expect(
           screen.getByText("Ask, compare, or synthesize across 2 selected papers.")
         ).toBeDefined();
