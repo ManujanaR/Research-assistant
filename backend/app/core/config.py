@@ -72,6 +72,11 @@ class Settings(BaseSettings):
     )
     chroma_dir: str = Field(default=".chroma", alias="CHROMA_DIR")
     pdf_storage_dir: str = Field(default="data/pdfs", alias="PDF_STORAGE_DIR")
+    pdf_storage_backend: Literal["local", "s3"] = Field(
+        default="local", alias="PDF_STORAGE_BACKEND"
+    )
+    s3_pdf_bucket: str = Field(default="", alias="S3_PDF_BUCKET")
+    aws_region: str = Field(default="", alias="AWS_REGION")
     ocr_enabled: bool = Field(default=True, alias="OCR_ENABLED")
     ocr_timeout_seconds: int = Field(default=120, gt=0, alias="OCR_TIMEOUT_SECONDS")
     agent_timeout_seconds: int = Field(default=30, gt=0, alias="AGENT_TIMEOUT_SECONDS")
@@ -94,6 +99,12 @@ class Settings(BaseSettings):
         self.chroma_dir = _resolve_backend_path(self.chroma_dir)
         self.pdf_storage_dir = _resolve_backend_path(self.pdf_storage_dir)
         self.database_url = _resolve_database_url(self.database_url)
+        if self.pdf_storage_backend == "s3" and (
+            not self.s3_pdf_bucket.strip() or not self.aws_region.strip()
+        ):
+            raise ValueError(
+                "S3_PDF_BUCKET and AWS_REGION are required for S3 PDF storage"
+            )
         logger.info("Resolved SUMMARY_CACHE_DIR: %s", self.summary_cache_dir)
         logger.info("Resolved CHROMA_DIR: %s", self.chroma_dir)
         logger.info("Resolved DATABASE_URL: %s", self.database_url)

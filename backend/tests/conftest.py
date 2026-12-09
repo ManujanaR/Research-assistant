@@ -22,6 +22,7 @@ def isolated_pdf_storage(
 ) -> Generator[None, None, None]:
     """Tests must never persist uploaded originals in the application's real storage."""
     monkeypatch.setenv("PDF_STORAGE_DIR", str(tmp_path / "pdfs"))
+    monkeypatch.setenv("PDF_STORAGE_BACKEND", "local")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

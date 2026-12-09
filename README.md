@@ -54,6 +54,50 @@ A touch-friendly mobile interface with clean bottom navigation tabs (**Source**,
 
 Set backend `PDF_STORAGE_DIR` (default `backend/data/pdfs`) to durable private storage and include it with the database/index in backups. On the current EC2 deployment, the backend-relative directory survives pulls and service restarts; container or replacement-server deployments need a persistent volume. Do not configure a public web-server alias for this directory. PDFs are served through an authenticated, ownership-checked endpoint with `Cache-Control: private, no-store`; they are not placed in the PWA offline cache. The browser holds only the currently viewed PDF blob and releases it on switching, closing, or logout.
 
+### Private S3 PDF storage on EC2
+
+S3 is optional; existing deployments remain on local storage until explicitly enabled. The backend uses `boto3` and the attached EC2 instance role. Keep the bucket private with Block Public Access enabled and ACLs disabled. Grant the role `s3:PutObject` and `s3:GetObject` on `arn:aws:s3:::YOUR-BUCKET/pdfs/*`, plus `s3:ListBucket` restricted to the `pdfs/` prefix for missing-file checks and administration. No permanent AWS access keys, public bucket policy, browser CORS changes, or frontend configuration are needed.
+
+The authenticated PDF endpoint streams S3 data through the backend, retaining ownership checks, private/no-store headers and single byte-range support. New S3 uploads are encrypted with SSE-S3, include SHA-256 checksums, and use conditional writes so the same hash cannot overwrite an existing object. S3 write errors fail the upload clearly rather than growing local disk silently. Reads may fall back to retained local originals during migration or outages. SQLite, ChromaDB, summaries and chats remain on EC2; moving PDFs alone does not remove their storage needs. S3 storage/requests still incur AWS charges.
+
+After deploying the updated code and installing `backend/requirements.txt`, use this rollout on EC2:
+
+1. Open the backend folder and activate its existing environment:
+
+   ```bash
+   cd /www/wwwroot/Research-assistant/backend
+   source venv/bin/activate
+   ```
+
+2. Edit `backend/.env` with your actual bucket and region. Initially keep the running app local:
+
+   ```dotenv
+   PDF_STORAGE_BACKEND=local
+   PDF_STORAGE_DIR=data/pdfs
+   S3_PDF_BUCKET=manujana-research-pdfs-prod-2026
+   AWS_REGION=ap-southeast-2
+   ```
+
+   Do not change existing authentication or LLM secrets. If systemd supplies these variables, update its configuration too; process environment overrides `.env`.
+
+3. Inspect the originals without making any AWS calls:
+
+   ```bash
+   python -m scripts.migrate_pdfs_to_s3
+   ```
+
+4. Change `PDF_STORAGE_BACKEND=s3` and restart `research-backend`. New accepted uploads now go only to S3; older originals remain readable locally. Then copy and verify the old files:
+
+   ```bash
+   sudo systemctl restart research-backend
+   python -m scripts.migrate_pdfs_to_s3 --apply
+   python -m scripts.migrate_pdfs_to_s3 --verify-only
+   ```
+
+   Wait for the service restart to finish before copying so old workers are no longer accepting local writes. The copy command is safe to rerun and checks downloaded bytes against each hash. Any failure returns a nonzero exit code. A missing local directory is an error; an empty directory reports zero files explicitly. Neither command deletes local files or changes account ownership, History, chats or summaries.
+
+5. Upload a new paper and restore a saved workspace to test PDF viewing. Review service logs for any local-fallback warnings. Keep local originals until the verification reports no failures and the live S3 path works. Local cleanup is a separate reviewed step; do not delete the directory as part of deployment. Retain appropriate backups. Switching back to `local` only works for files still present locally; S3-only new uploads are not automatically downloaded for rollback.
+
 ---
 
 ## Key Features

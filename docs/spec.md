@@ -37,7 +37,7 @@ Authentication and per-user document ownership are in scope; see section 9.
      - Error Message: `"The uploaded PDF contains no extractable text. Scanned documents or image-only PDFs are not supported."`
 - **File Lifecycle & Cleanup**:
   - The SHA-256 hash of the uploaded file bytes is computed immediately upon receipt before saving or parsing.
-  - Parser/OCR intermediate files are temporary and cleaned up. Accepted original PDF bytes are retained atomically by hash in private `PDF_STORAGE_DIR` so History can restore the original viewer across browser sessions.
+  - Parser/OCR intermediate files are temporary and cleaned up. Accepted original PDF bytes are retained by hash in private `PDF_STORAGE_DIR` (default) or private S3 when `PDF_STORAGE_BACKEND=s3`, so History can restore the original viewer across browser sessions. S3 uses conditional, checksum-protected writes with SSE-S3 and the EC2 instance role; the backend proxies authenticated reads and single ranges. New cloud writes never fall back to local disk. Existing local files can be copied with the dry-run-by-default `scripts.migrate_pdfs_to_s3` CLI; actual downloaded hashes are verified and local originals retained.
   - Identical uploads share one stored original, with separate ownership rows for every uploading account. `/api/documents/{doc_hash}/pdf` authenticates and checks account access before returning PDF bytes, supports byte ranges, and uses private/no-store caching. Storage is never mounted as a public static directory.
   - Workspace removal/deletion does not delete the shared original or revoke other accounts' access. Pre-existing indexes without originals require a matching re-upload; text/index data cannot reconstruct the original PDF.
 

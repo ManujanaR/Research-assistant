@@ -10,6 +10,7 @@ pytest==9.1.1
 pytest-asyncio==1.4.1.post1
 ruff==0.17.4
 httpx==0.28.1
+boto3==1.44.21
 sqlalchemy==2.0.52
 bcrypt==5.0.0
 email-validator==2.3.0
