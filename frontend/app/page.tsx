@@ -13,6 +13,7 @@ import { PdfViewerDrawer } from "@/components/PdfViewerDrawer";
 import { HistoryButton } from "@/components/HistoryButton";
 import { HelpButton } from "@/components/HelpButton";
 import { HelpPanel } from "@/components/HelpPanel";
+import { usePanelWidths } from "@/lib/usePanelWidths";
 import {
   ApiError,
   ExportMessage,
@@ -143,32 +144,8 @@ export default function Home() {
   const [pdfPageNumber, setPdfPageNumber] = useState<number | null>(null);
   const viewPdfButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  // Desktop summary panel adjustable width (default 380px, min 280px, max 700px)
-  const [summaryWidth, setSummaryWidth] = useState(380);
-  const isResizingRef = useRef(false);
-
-  const startResizing = (mouseDownEvent: React.MouseEvent) => {
-    mouseDownEvent.preventDefault();
-    isResizingRef.current = true;
-    const startX = mouseDownEvent.clientX;
-    const startWidth = summaryWidth;
-
-    const onMouseMove = (moveEvent: MouseEvent) => {
-      if (!isResizingRef.current) return;
-      const delta = startX - moveEvent.clientX;
-      const newWidth = Math.min(Math.max(startWidth + delta, 280), 700);
-      setSummaryWidth(newWidth);
-    };
-
-    const onMouseUp = () => {
-      isResizingRef.current = false;
-      window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("mouseup", onMouseUp);
-    };
-
-    window.addEventListener("mousemove", onMouseMove);
-    window.addEventListener("mouseup", onMouseUp);
-  };
+  const [desktopWorkspace, setDesktopWorkspace] = useState<HTMLDivElement | null>(null);
+  const { widths: panelWidths, separator } = usePanelWidths(desktopWorkspace);
 
   // Mobile navigation state: default to 'chat' consistently on server and client
   const [activeTab, setActiveTab] = useState<MobileTab>("chat");
@@ -535,13 +512,16 @@ export default function Home() {
 
       {/* Desktop: Three columns (hidden on phone/tablet, flex on lg and above) */}
       <div
+        ref={setDesktopWorkspace}
         data-testid="desktop-workspace"
         className="hidden lg:flex flex-1 min-h-0 flex-row overflow-hidden w-full h-full"
       >
         {/* Left Panel: Document Info & Upload reset */}
         <aside
+          id="desktop-source-panel"
           data-testid="desktop-source-panel"
-          className="w-[280px] flex-shrink-0 h-full overflow-y-auto border-r border-border-subtle bg-surface-panel transition-colors"
+          style={{ width: panelWidths.source }}
+          className="flex-shrink-0 h-full overflow-y-auto border-r border-border-subtle bg-surface-panel transition-colors"
         >
           <SourcePanel
             docHash={uploadResult?.doc_hash}
@@ -564,6 +544,8 @@ export default function Home() {
           />
         </aside>
 
+        <div {...separator("source")} />
+
         {/* Center Column: Q&A Chat */}
         <section
           data-testid="desktop-chat-panel"
@@ -584,10 +566,14 @@ export default function Home() {
           />
         </section>
 
+        <div {...separator("summary")} />
+
         {/* Right Column: Structured Summary */}
         <aside
+          id="desktop-summary-panel"
           data-testid="desktop-studio-panel"
-          className="w-[360px] flex-shrink-0 h-full overflow-y-auto border-l border-border-subtle bg-surface-panel transition-colors"
+          style={{ width: panelWidths.summary }}
+          className="flex-shrink-0 h-full overflow-y-auto border-l border-border-subtle bg-surface-panel transition-colors"
         >
           <StudioPanel
             summary={summary}

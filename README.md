@@ -346,3 +346,12 @@ and available voices vary by browser, device and language; test real mobile devi
 before relying on hands-free playback. Silence timing uses recognition updates,
 which can lag behind speech; it is not acoustic silence detection. The microphone
 stays off during answer generation and playback; tap once for the next question.
+
+### Desktop panel widths
+
+Drag either border between Sources, Chat and Summary to resize the side panels.
+The cursor changes to a column resize cursor over the invisible grab area; no
+resize buttons are shown. Chat keeps at least 360px, Sources at least 240px and
+Summary at least 280px. Widths are saved in browser storage and constrained when
+the window gets narrower. Double-click a divider to reset its panel, or focus it
+with Tab and use Left/Right arrows to resize (Home resets). Mobile tabs are unchanged.

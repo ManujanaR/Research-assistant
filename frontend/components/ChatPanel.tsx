@@ -213,8 +213,16 @@ export function ChatPanel({
       textarea.style.height = `${textarea.scrollHeight}px`;
     };
     resize();
+    let previousWidth = textareaRef.current?.clientWidth;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      const width = textareaRef.current?.clientWidth;
+      if (width === previousWidth) return;
+      previousWidth = width;
+      resize();
+    });
+    if (textareaRef.current) observer?.observe(textareaRef.current);
     window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", resize); };
   }, [input]);
 
   const readerTabRef = useRef<HTMLButtonElement | null>(null);
