@@ -237,7 +237,7 @@ it("never sends paper-derived answers to remote speech voices", () => {
   synth.getVoices.mockReturnValue([{ localService: false, lang: navigator.language || "en-US" }]);
   act(() => hook.result.current.speakReply("A paper-derived answer"));
   expect(synth.speak).not.toHaveBeenCalled();
-  expect(hook.result.current.playbackHint).toContain("on-device voices");
+  expect(hook.result.current.playbackHint).toContain("Only online voices");
   expect(hook.result.current.canReplay).toBe(false);
   expect(hook.result.current.replay).toBe("A paper-derived answer");
 });
@@ -284,7 +284,7 @@ it("enables replay when local voices arrive later and removes the voice listener
   const hook = setup();
   act(() => hook.result.current.speakReply("Answer"));
   expect(hook.result.current.canReplay).toBe(false);
-  expect(hook.result.current.playbackHint).toContain("No on-device voices");
+  expect(hook.result.current.playbackHint).toContain("No permitted voices");
   const refresh = synth.addEventListener.mock.calls[0][1] as () => void;
   synth.getVoices.mockReturnValue([{ localService: true, lang: navigator.language, voiceURI: "late-voice", name: "Installed voice" }]);
   act(() => refresh());
@@ -342,4 +342,41 @@ it("explains missing language voices without enabling an incompatible one", () =
   expect(hook.result.current.compatibleVoices).toHaveLength(0);
   expect(hook.result.current.playbackHint).toContain("si-LK");
   expect(synth.speak).not.toHaveBeenCalled();
+});
+
+it("permits remote speech only after opt-in and stops it immediately when disabled", () => {
+  const online = { localService: false, lang: navigator.language, voiceURI: "google-en", name: "Google English" };
+  synth.getVoices.mockReturnValue([online]);
+  const hook = setup();
+  expect(hook.result.current.allowOnlineVoices).toBe(false);
+  act(() => hook.result.current.speakReply("Paper-derived answer"));
+  expect(synth.speak).not.toHaveBeenCalled();
+  const pendingReply = hook.result.current.speakReply;
+  act(() => hook.result.current.setAllowOnlineVoices(true));
+  expect(hook.result.current.canReplay).toBe(true);
+  act(() => pendingReply("Paper-derived answer"));
+  expect(synth.speak.mock.calls[0][0].voice).toEqual(online);
+  act(() => hook.result.current.setAllowOnlineVoices(false));
+  expect(synth.cancel).toHaveBeenCalledTimes(1);
+  act(() => pendingReply("Another answer"));
+  expect(synth.speak).toHaveBeenCalledTimes(1);
+  expect(hook.result.current.canReplay).toBe(false);
+});
+
+it("offers online voices in the UI only after the explicit setting is enabled", async () => {
+  synth.getVoices.mockReturnValue([{ localService: false, lang: navigator.language, voiceURI: "google-en", name: "Google English" }]);
+  vi.mocked(streamChat).mockImplementation(async (_request, handlers) => { handlers.onToken("Answer"); handlers.onDone(); });
+  render(<ChatPanel docHash={doc} />);
+  fireEvent.click(screen.getByRole("button", { name: "Start voice question" }));
+  act(() => FakeRecognition.instances[0].result("Question"));
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await act(async () => {});
+  const play = screen.getByRole("button", { name: "Play answer" }) as HTMLButtonElement;
+  expect(play.disabled).toBe(true);
+  expect(screen.getByText(/Online voices may send answer text/)).toBeDefined();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Allow online voices" }));
+  expect(play.disabled).toBe(false);
+  expect(screen.getByRole("option", { name: /Google English.*Online/ })).toBeDefined();
+  fireEvent.click(play);
+  expect(synth.speak).toHaveBeenCalledTimes(1);
 });

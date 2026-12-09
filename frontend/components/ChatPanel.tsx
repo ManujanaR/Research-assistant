@@ -887,15 +887,22 @@ export function ChatPanel({
           </div>}
           {voice.notice && <p>{voice.notice}</p>}
           {voice.speaking && <button type="button" onClick={voice.stopSpeaking} className="min-h-[44px] px-2 underline">Stop speaking</button>}
-          {(voice.replay || voice.listening || voice.speaking) && <label className="flex flex-wrap items-center gap-2">
+          {(voice.replay || voice.listening || voice.speaking) && <><label className="flex flex-wrap items-center gap-2">
             Answer voice
             <select value={voice.selectedVoiceURI} onChange={(event) => voice.setSelectedVoiceURI(event.target.value)}
               disabled={!voice.compatibleVoices.length || voice.speaking}
               className="min-h-[44px] min-w-0 max-w-full rounded-lg border border-border-subtle bg-surface-panel px-2 text-text-primary disabled:opacity-60">
-              {!voice.compatibleVoices.length && <option value="">No compatible on-device voice</option>}
-              {voice.compatibleVoices.map((option) => <option key={option.voiceURI} value={option.voiceURI}>{option.name} ({option.lang})</option>)}
+              {!voice.compatibleVoices.length && <option value="">No compatible voice</option>}
+              {voice.compatibleVoices.map((option) => <option key={option.voiceURI} value={option.voiceURI}>{option.name} ({option.lang}) · {option.localService ? "On-device" : "Online"}</option>)}
             </select>
-          </label>}
+          </label>
+          <label className="flex items-center gap-2 min-h-[44px]">
+            <input type="checkbox" checked={voice.allowOnlineVoices}
+              onChange={(event) => voice.setAllowOnlineVoices(event.target.checked)} />
+            Allow online voices
+          </label>
+          <p>Online voices may send answer text, including paper details, to the browser’s speech provider. This adds no OpenAI speech API calls.</p>
+          </>}
           {voice.playbackHint && <p>{voice.playbackHint}</p>}
           {voice.replay && <button type="button" disabled={!voice.canReplay} onClick={() => voice.speakReply(voice.replay)} className="min-h-[44px] px-2 underline disabled:opacity-50 disabled:cursor-not-allowed">Play answer</button>}
         </div>
@@ -981,7 +988,8 @@ export function ChatPanel({
               Web search uses additional API credits. Voice uses browser speech services,
               which may send audio to your browser vendor. Pause for 3 seconds to send
               automatically; editing stops recording and cancels auto-send. Voice questions receive
-              spoken answers automatically when an on-device voice is available.
+              spoken answers automatically when a permitted voice is available. Online voices
+              require the Allow online voices setting and may send answer text to a speech provider.
             </p>
           </details>
           {input.length >= 1800 && <span className="font-mono" aria-live="polite">{input.length}/2000</span>}

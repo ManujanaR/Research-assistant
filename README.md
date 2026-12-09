@@ -319,9 +319,8 @@ Tap the microphone beside the chat input to dictate in your browser's language.
 Speak, then pause for three seconds: recording ends and the transcript sends
 automatically, with no second countdown or microphone tap. Each recognition update
 restarts the silence timer. Editing, choosing a suggestion, or Cancel auto-send
-stops recording and cancels submission; Send submits immediately.
-Send submits immediately, while Cancel recording restores the draft from before
-recording. Empty, interrupted and over-limit transcripts do not auto-submit.
+stops recording and cancels submission. Send submits immediately, while Cancel
+recording restores the draft from before recording. Empty, interrupted and over-limit transcripts do not auto-submit.
 Switching papers/modes, hiding the browser tab or leaving the workspace cancels
 pending auto-send. Typed questions still use the normal Send workflow.
 
@@ -331,13 +330,15 @@ retry. URLs and numeric citation markers are omitted from speech; citations rema
 visible in chat and exports. The app adds no paid transcription or speech-generation
 API calls and does not upload or retain audio on its backend. Browser speech may
 send microphone audio to the browser vendor; recognition is not guaranteed offline.
-Answer playback uses only voices reported by the browser as on-device, keeping
-paper-derived answers out of remote speech services. If no matching local voice
-is ready, the written answer stays visible and Play answer is disabled. An Answer
-voice selector lists compatible installed local voices. The list updates when the
-browser reports voices becoming available, enabling playback when a compatible
-voice is ready. Otherwise, enable a voice for the indicated language in the device
-settings and reload. No remote speech service is used as a fallback.
+Answer playback defaults to voices reported by the browser as on-device. If no
+compatible permitted voice is ready, the written answer stays visible and Play
+answer is disabled. The Answer voice selector updates as voices become available.
+Online voices are available only through **Allow online voices** beside the selector. It is off by default for each chat panel and is not persisted. Enabling
+it permits answer text, potentially including paper details, to be sent to the
+browser's speech provider. Voice options identify On-device versus Online. Local
+voices remain preferred unless another voice is selected. Disabling the setting
+stops active online playback immediately. This adds no OpenAI speech API calls;
+ordinary chat and optional web research still incur their existing usage.
 Speech recognition requires a supported browser and microphone permission, and
 production must use HTTPS. Unsupported browsers retain normal typed chat. Recognition
 and available voices vary by browser, device and language; test real mobile devices
