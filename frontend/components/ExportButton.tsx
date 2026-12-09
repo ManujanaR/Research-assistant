@@ -88,7 +88,8 @@ export function ExportButton({ docHash, docHashes, messages = [] }: ExportButton
             }
             const passageEl = card.querySelector('[data-testid="source-passage"]');
             const snippet = passageEl?.textContent?.trim() || undefined;
-            sources.push({ page_number: pageNum, snippet });
+            const link = card.querySelector<HTMLAnchorElement>("a[href]");
+            sources.push({ page_number: pageNum, snippet, url: link?.href });
           });
 
           extracted.push({

@@ -69,3 +69,22 @@ it("aborts an old workspace stream and ignores late callbacks after unmount", as
   await act(async () => lateCallbacks());
   expect(onMessagesChange).toHaveBeenCalledTimes(changesBefore);
 });
+
+it("sends explicit web mode and renders provider source links", async () => {
+  vi.mocked(streamChat).mockImplementation(async (_request, handlers) => {
+    handlers.onToken("**Web research**\n\nA finding from the web.");
+    handlers.onSources([{ page_number: null, snippet: "Web reference", document_title: "New paper", url: "https://example.org/paper" }]);
+    handlers.onDone();
+  });
+  render(<ChatPanel docHash={a} />);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Search the web" }));
+  expect(screen.getByText(/paper text and chat history are not sent/)).toBeDefined();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Find new research on transformers" } });
+  fireEvent.click(screen.getByRole("button", { name: /send message/i }));
+  await waitFor(() => expect(streamChat).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(streamChat).mock.calls[0][0].web_search).toBe(true);
+  fireEvent.click(await screen.findByRole("button", { name: "Sources (1)" }));
+  const source = await screen.findByRole("link", { name: "Web source: New paper" });
+  expect(source.getAttribute("href")).toBe("https://example.org/paper");
+  expect(source.getAttribute("rel")).toContain("noopener");
+});

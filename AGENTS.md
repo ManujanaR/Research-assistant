@@ -176,3 +176,15 @@ A change is done when:
 4. The README reflects any user-visible behavior change.
 
 When you finish a task, report what changed, what you tested, and anything you were unable to verify.
+
+## Opt-in web research
+
+- Chat may use the configured LLM provider's Responses API `web_search` tool only
+  when the user explicitly selects Search the web. This is a narrow exception to
+  the external lookup restrictions above: the current message is the explicit
+  search query. Never attach document text, retrieved chunks, history, user IDs,
+  or workspace information. Registry credibility restrictions remain unchanged.
+- `WEB_SEARCH_ENABLED` defaults to false; `WEB_SEARCH_MODEL` defaults to `gpt-4.1`.
+  Only enable with a provider/model supporting Responses API web search.
+- Web answers must be labelled separately from paper answers, preserve provider
+  citation URLs in history and exports, and never receive paper verification badges.

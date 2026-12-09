@@ -991,6 +991,9 @@ def build_docx(
             # Grounded citations strictly from stored page numbers
             page_numbers: list[int] = []
             for s in sources_list:
+                url = s.get("url") if isinstance(s, dict) else getattr(s, "url", None)
+                if url:
+                    c_a.add_paragraph(f"Web source: {url}")
                 p_num = (
                     getattr(s, "page_number", None)
                     if not isinstance(s, dict)
@@ -1311,6 +1314,11 @@ def build_multi_docx(
                 details.append("Active Scope: " + "; ".join(titles))
         content = message.text
         for source in message.sources:
+            if source.url:
+                details.append(
+                    f"Web source — {source.document_title or source.url}: {source.url}"
+                )
+                continue
             title = source.document_title or source.doc_hash or "Document"
             page = (
                 f"page {source.page_number}"

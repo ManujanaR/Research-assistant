@@ -12,6 +12,8 @@ class ExportSource(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    url: str | None = Field(default=None, max_length=2048, pattern=r"^https?://[^\s]+$")
+
     page_number: int | None = Field(
         default=None,
         description="Page number of the retrieved source chunk.",

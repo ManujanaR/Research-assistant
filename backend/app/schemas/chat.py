@@ -46,6 +46,8 @@ class ChatRequest(BaseModel):
         default_factory=list,
         description="Prior conversation history turns.",
     )
+    web_search: bool = False
+
     persona: Literal["reader", "author"] = Field(
         default="reader",
         description="Answering mode: strict reading or document-grounded author critique.",
@@ -87,6 +89,8 @@ class ChatSource(BaseModel):
     """Source citation snippet and page provenance from retrieved chunks."""
 
     model_config = ConfigDict(extra="forbid")
+
+    url: str | None = Field(default=None, max_length=2048, pattern=r"^https?://[^\s]+$")
 
     page_number: int | None = Field(
         default=None,

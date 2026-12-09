@@ -283,3 +283,21 @@ npm run build
 - **Single-Process SQLite**: User records, document ownership, and login limiting are optimized for one backend process. Use shared database and rate-limit storage before adding workers or instances.
 
 - **Scanned PDFs & OCR**: Scanned PDFs are processed with OCRmyPDF. Accuracy depends on scan quality and image resolution. OCR processing is naturally slower than native vector text extraction.
+
+### Optional web research
+
+Set `WEB_SEARCH_ENABLED=true` in `backend/.env` and configure
+`WEB_SEARCH_MODEL` (default `gpt-4.1`) with a model and API endpoint supporting
+OpenAI Responses API web search. This uses the backend's existing OpenAI key and
+base URL; compatible chat proxies may not support this tool. Search incurs provider
+usage charges and uses the existing per-user generation rate limit and timeout.
+
+After uploading a paper, select **Search the web** beside the chat input. Submit a
+self-contained research query, including the paper title or topic when needed.
+Only that message is sent for web research; document contents and conversation
+history are excluded. Web mode answers from web evidence only, labels the answer,
+and retains clickable sources in saved conversations and source URLs in DOCX
+exports. Turn it off for paper-grounded Q&A. Search failures show an error without
+silently generating an uncited answer. Answers are delivered after the search and
+citation checks finish. Citations establish provenance, not guaranteed accuracy;
+inspect sources for important claims. No cited results produces an explicit fallback.

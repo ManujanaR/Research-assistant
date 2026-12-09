@@ -171,6 +171,7 @@ export function ChatPanel({
   };
 
   const [input, setInput] = useState("");
+  const [webSearch, setWebSearch] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Track expanded citation block per message: msgId -> boolean
@@ -345,6 +346,7 @@ export function ChatPanel({
           message: userMessageText,
           history: historyToSend,
           persona: personaMode,
+          web_search: webSearch,
         },
         {
           onToken: (token) => {
@@ -829,6 +831,15 @@ export function ChatPanel({
         onSubmit={handleSubmit}
         className="p-2.5 sm:p-4 border-t border-border-subtle bg-surface-panel flex-shrink-0 w-full"
       >
+        <label className="flex items-center gap-2 mb-2 text-xs text-text-secondary">
+          <input type="checkbox" checked={webSearch} disabled={isStreaming}
+            onChange={(event) => setWebSearch(event.target.checked)} />
+          Search the web
+        </label>
+        {webSearch && <p className="mb-2 text-xs text-text-muted">
+          Your next message is sent as a web research query. Include the paper title or topic;
+          paper text and chat history are not sent. Answers use web evidence only.
+        </p>}
         <div className="relative flex items-end gap-2 w-full">
           <textarea
             ref={textareaRef}

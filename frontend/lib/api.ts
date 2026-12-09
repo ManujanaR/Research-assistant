@@ -30,6 +30,7 @@ export interface ChatMessage {
 }
 
 export interface ChatSource {
+  url?: string | null;
   page_number: number | null;
   snippet: string;
   doc_hash?: string | null;
@@ -134,6 +135,7 @@ export interface ProfileUpdate {
 }
 
 export interface ExportSource {
+  url?: string | null;
   page_number?: number | null;
   snippet?: string | null;
   doc_hash?: string | null;
@@ -166,6 +168,7 @@ export class ApiError extends Error {
 }
 
 export interface StreamChatParams {
+  web_search?: boolean;
   doc_hash?: string;
   doc_hashes?: string[];
   message: string;
@@ -522,6 +525,7 @@ export async function streamChat(
         message: params.message,
         history: params.history ?? [],
         persona: params.persona ?? "reader",
+        web_search: params.web_search ?? false,
       }),
       signal,
     });

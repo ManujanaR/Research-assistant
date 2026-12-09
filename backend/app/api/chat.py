@@ -81,6 +81,18 @@ async def chat(
             detail="Generation rate limit exceeded. Try again in a minute.",
         )
 
+    if request.web_search:
+        if not settings.web_search_enabled:
+            raise HTTPException(
+                status_code=503, detail="Web search is not enabled on this server."
+            )
+        from app.services.web_search import stream_web_answer
+
+        return StreamingResponse(
+            stream_web_answer(request.message, llm_client),
+            media_type="text/event-stream",
+        )
+
     # Step 2: Resolve document metadata
     meta = get_document_metadata(primary_hash, db=db)
     metadata_dict: dict[str, Any] = {

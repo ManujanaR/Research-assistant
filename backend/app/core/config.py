@@ -46,6 +46,8 @@ class Settings(BaseSettings):
         default="https://api.openai.com/v1", alias="OPENAI_BASE_URL"
     )
     model_name: str = Field(default="gpt-4o", alias="MODEL_NAME")
+    web_search_model: str = Field(default="gpt-4.1", alias="WEB_SEARCH_MODEL")
+    web_search_enabled: bool = Field(default=False, alias="WEB_SEARCH_ENABLED")
     rewrite_model: str = Field(default="gpt-4o-mini", alias="REWRITE_MODEL")
     rewrite_history_turns: int = Field(default=3, alias="REWRITE_HISTORY_TURNS")
     embedding_model: str = Field(

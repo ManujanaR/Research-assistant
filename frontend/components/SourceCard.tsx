@@ -53,6 +53,12 @@ export function SourceCard({
       data-testid={index !== undefined ? `source-card-${index + 1}` : "source-card"}
       className="border border-slate-200 dark:border-slate-800 rounded-lg p-3 bg-white dark:bg-slate-900 text-xs shadow-sm transition-colors duration-150"
     >
+      {source.url && /^https?:\/\//i.test(source.url) && (
+        <a href={source.url} target="_blank" rel="noopener noreferrer"
+          className="block mb-2 text-blue-600 dark:text-blue-300 underline break-all">
+          Web source: {source.document_title || source.url}
+        </a>
+      )}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <BookOpen className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
