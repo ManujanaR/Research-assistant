@@ -204,7 +204,9 @@ When you finish a task, report what changed, what you tested, and anything you w
   Paper/mode changes,
   hidden browser tabs, and unmounts must cancel pending sends and stop recording.
 - Use only localService voices for answer playback; never send paper-derived
-  answers to remote speech services. If none is available, show a clear fallback.
+  answers to remote speech services. Detect voices at mount and on voiceschanged,
+  allow selection among compatible local voices, and disable playback while none
+  is available with a clear message about enabling a device voice.
 - Automatically speak only successful answers to voice submissions. Preserve written
   citations, omit URLs/citation markers from speech, and provide Stop plus a manual
   playback retry when automatic playback fails. Typed chat must work without voice.

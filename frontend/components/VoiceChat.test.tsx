@@ -27,12 +27,12 @@ class FakeUtterance {
   onerror: (() => void) | null = null;
   constructor(public text: string) {}
 }
-const synth = { speak: vi.fn(), cancel: vi.fn(), getVoices: vi.fn() };
+const synth = { speak: vi.fn(), cancel: vi.fn(), getVoices: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() };
 const doc = "a".repeat(64);
 
 beforeEach(() => {
   vi.useFakeTimers();
-  synth.getVoices.mockReturnValue([{ localService: true, lang: navigator.language || "en-US" }]);
+  synth.getVoices.mockReturnValue([{ localService: true, lang: navigator.language || "en-US", voiceURI: "local-default", name: "Device voice" }]);
   FakeRecognition.instances = [];
   vi.stubGlobal("SpeechRecognition", FakeRecognition);
   vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
@@ -237,7 +237,8 @@ it("never sends paper-derived answers to remote speech voices", () => {
   synth.getVoices.mockReturnValue([{ localService: false, lang: navigator.language || "en-US" }]);
   act(() => hook.result.current.speakReply("A paper-derived answer"));
   expect(synth.speak).not.toHaveBeenCalled();
-  expect(hook.result.current.notice).toContain("on-device voice");
+  expect(hook.result.current.playbackHint).toContain("on-device voices");
+  expect(hook.result.current.canReplay).toBe(false);
   expect(hook.result.current.replay).toBe("A paper-derived answer");
 });
 
@@ -276,4 +277,69 @@ it("explains insecure contexts without starting the microphone", () => {
   expect(hook.result.current.notice).toContain("HTTPS");
   expect(FakeRecognition.instances).toHaveLength(0);
   expect(recognitionError("unknown-error")).toContain("(unknown-error)");
+});
+
+it("enables replay when local voices arrive later and removes the voice listener on unmount", () => {
+  synth.getVoices.mockReturnValue([]);
+  const hook = setup();
+  act(() => hook.result.current.speakReply("Answer"));
+  expect(hook.result.current.canReplay).toBe(false);
+  expect(hook.result.current.playbackHint).toContain("No on-device voices");
+  const refresh = synth.addEventListener.mock.calls[0][1] as () => void;
+  synth.getVoices.mockReturnValue([{ localService: true, lang: navigator.language, voiceURI: "late-voice", name: "Installed voice" }]);
+  act(() => refresh());
+  expect(hook.result.current.canReplay).toBe(true);
+  expect(hook.result.current.playbackHint).toContain("voice is ready");
+  act(() => hook.result.current.speakReply(hook.result.current.replay));
+  expect(synth.speak).toHaveBeenCalledTimes(1);
+  expect(synth.speak.mock.calls[0][0].voice.voiceURI).toBe("late-voice");
+  hook.unmount();
+  expect(synth.removeEventListener).toHaveBeenCalledWith("voiceschanged", refresh);
+});
+
+it("uses the selected compatible local voice and excludes remote or wrong-language voices", () => {
+  synth.getVoices.mockReturnValue([
+    { localService: false, lang: navigator.language, voiceURI: "remote", name: "Remote" },
+    { localService: true, lang: navigator.language, voiceURI: "first", name: "First" },
+    { localService: true, lang: navigator.language, voiceURI: "second", name: "Second" },
+    { localService: true, lang: "ja-JP", voiceURI: "japanese", name: "Japanese" },
+  ]);
+  const hook = setup();
+  expect(hook.result.current.compatibleVoices.map(voice => voice.voiceURI)).toEqual(["first", "second"]);
+  act(() => hook.result.current.setSelectedVoiceURI("second"));
+  act(() => hook.result.current.speakReply("English answer"));
+  expect(synth.speak.mock.calls[0][0].voice.voiceURI).toBe("second");
+});
+
+it("disables Play answer in the UI until a compatible voice becomes ready", async () => {
+  synth.getVoices.mockReturnValue([]);
+  vi.mocked(streamChat).mockImplementation(async (_request, handlers) => {
+    handlers.onToken("An answer"); handlers.onDone();
+  });
+  render(<ChatPanel docHash={doc} />);
+  const form = screen.getByRole("textbox").closest("form")!;
+  vi.spyOn(form, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+  fireEvent.click(screen.getByRole("button", { name: "Start voice question" }));
+  act(() => FakeRecognition.instances[0].result("Question"));
+  await act(async () => { vi.advanceTimersByTime(3000); });
+  const play = screen.getByRole("button", { name: "Play answer" }) as HTMLButtonElement;
+  expect(play.disabled).toBe(true);
+  expect((screen.getByRole("combobox", { name: "Answer voice" }) as HTMLSelectElement).disabled).toBe(true);
+  fireEvent.click(play);
+  expect(synth.speak).not.toHaveBeenCalled();
+  synth.getVoices.mockReturnValue([{ localService: true, lang: navigator.language, voiceURI: "ready", name: "Device voice" }]);
+  const refresh = synth.addEventListener.mock.calls[0][1] as () => void;
+  act(() => refresh());
+  expect(play.disabled).toBe(false);
+  fireEvent.click(play);
+  expect(synth.speak).toHaveBeenCalledTimes(1);
+});
+
+it("explains missing language voices without enabling an incompatible one", () => {
+  const hook = setup();
+  act(() => hook.result.current.speakReply("සිංහල පිළිතුර"));
+  expect(hook.result.current.canReplay).toBe(false);
+  expect(hook.result.current.compatibleVoices).toHaveLength(0);
+  expect(hook.result.current.playbackHint).toContain("si-LK");
+  expect(synth.speak).not.toHaveBeenCalled();
 });

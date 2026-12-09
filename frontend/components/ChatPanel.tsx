@@ -887,7 +887,17 @@ export function ChatPanel({
           </div>}
           {voice.notice && <p>{voice.notice}</p>}
           {voice.speaking && <button type="button" onClick={voice.stopSpeaking} className="min-h-[44px] px-2 underline">Stop speaking</button>}
-          {voice.replay && <button type="button" onClick={() => voice.speakReply(voice.replay)} className="min-h-[44px] px-2 underline">Play answer</button>}
+          {(voice.replay || voice.listening || voice.speaking) && <label className="flex flex-wrap items-center gap-2">
+            Answer voice
+            <select value={voice.selectedVoiceURI} onChange={(event) => voice.setSelectedVoiceURI(event.target.value)}
+              disabled={!voice.compatibleVoices.length || voice.speaking}
+              className="min-h-[44px] min-w-0 max-w-full rounded-lg border border-border-subtle bg-surface-panel px-2 text-text-primary disabled:opacity-60">
+              {!voice.compatibleVoices.length && <option value="">No compatible on-device voice</option>}
+              {voice.compatibleVoices.map((option) => <option key={option.voiceURI} value={option.voiceURI}>{option.name} ({option.lang})</option>)}
+            </select>
+          </label>}
+          {voice.playbackHint && <p>{voice.playbackHint}</p>}
+          {voice.replay && <button type="button" disabled={!voice.canReplay} onClick={() => voice.speakReply(voice.replay)} className="min-h-[44px] px-2 underline disabled:opacity-50 disabled:cursor-not-allowed">Play answer</button>}
         </div>
         <div className="relative flex items-end gap-2 w-full">
           <textarea

@@ -333,8 +333,11 @@ API calls and does not upload or retain audio on its backend. Browser speech may
 send microphone audio to the browser vendor; recognition is not guaranteed offline.
 Answer playback uses only voices reported by the browser as on-device, keeping
 paper-derived answers out of remote speech services. If no matching local voice
-is ready, the transcript stays visible and Play answer allows retry after enabling
-an appropriate device voice.
+is ready, the written answer stays visible and Play answer is disabled. An Answer
+voice selector lists compatible installed local voices. The list updates when the
+browser reports voices becoming available, enabling playback when a compatible
+voice is ready. Otherwise, enable a voice for the indicated language in the device
+settings and reload. No remote speech service is used as a fallback.
 Speech recognition requires a supported browser and microphone permission, and
 production must use HTTPS. Unsupported browsers retain normal typed chat. Recognition
 and available voices vary by browser, device and language; test real mobile devices
