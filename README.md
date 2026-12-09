@@ -355,3 +355,20 @@ resize buttons are shown. Chat keeps at least 360px, Sources at least 240px and
 Summary at least 280px. Widths are saved in browser storage and constrained when
 the window gets narrower. Double-click a divider to reset its panel, or focus it
 with Tab and use Left/Right arrows to resize (Home resets). Mobile tabs are unchanged.
+
+### Older phone compatibility
+
+The frontend build explicitly targets Safari/iOS 15+ as well as current browsers.
+Older Safari speech initialization does not require EventTarget methods, and voice
+submission falls back when requestSubmit is unavailable. Unsupported or failing
+speech APIs preserve typed chat. Local storage and service-worker cache failures
+must not prevent online use. The installed app checks the worker without its HTTP
+cache; close and reopen installed windows to let an updated worker activate, or
+use Update now when offered. Static assets retain offline caching.
+
+Textbox heights use pixel limits and the app provides older viewport-height
+fallbacks. Desktop resizing stays out of the mobile tab layout. iOS versions below
+15 and physical iPhone/Android playback remain unverified; microphone permissions,
+recognition support, installed mode, and autoplay policies vary by device. When
+automatic playback is blocked, use Speak. No additional paid API or dependency
+is introduced by these compatibility changes.

@@ -358,3 +358,50 @@ it("shows only one playback button and retains replay after stopping online spee
   expect(synth.speak).toHaveBeenCalledTimes(2);
   expect(screen.getByText(/online voices are enabled automatically/)).toBeDefined();
 });
+
+it("keeps typed chat usable on older Safari without speech EventTarget methods", async () => {
+  vi.stubGlobal("speechSynthesis", { getVoices: synth.getVoices, speak: synth.speak, cancel: synth.cancel });
+  vi.mocked(streamChat).mockImplementation(async (_request, handlers) => { handlers.onToken("Typed answer"); handlers.onDone(); });
+  render(<ChatPanel docHash={doc} />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Typed question" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await act(async () => {});
+  expect(streamChat).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("Typed answer")).toBeDefined();
+  expect(synth.speak).not.toHaveBeenCalled();
+  act(() => vi.advanceTimersByTime(1000));
+});
+
+it("falls back to a normal submit event when requestSubmit is unavailable", async () => {
+  vi.mocked(streamChat).mockImplementation(async (_request, handlers) => { handlers.onToken("Voice answer"); handlers.onDone(); });
+  render(<ChatPanel docHash={doc} />);
+  const form = screen.getByRole("textbox").closest("form")!;
+  Object.defineProperty(form, "requestSubmit", { value: undefined });
+  vi.spyOn(form, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+  fireEvent.click(screen.getByRole("button", { name: "Start voice question" }));
+  act(() => FakeRecognition.instances[0].result("Explain this paper"));
+  await act(async () => { vi.advanceTimersByTime(3000); });
+  expect(streamChat).toHaveBeenCalledTimes(1);
+  expect(synth.speak).toHaveBeenCalledTimes(1);
+});
+
+it("handles a broken optional voice API without crashing the composer", () => {
+  synth.getVoices.mockImplementation(() => { throw new Error("unsupported speech engine"); });
+  render(<ChatPanel docHash={doc} />);
+  expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Start voice question" }));
+  expect(screen.getByText(/Listening/)).toBeDefined();
+});
+
+it("uses prefixed recognition and recovers when its constructor fails", () => {
+  vi.stubGlobal("SpeechRecognition", undefined);
+  vi.stubGlobal("webkitSpeechRecognition", FakeRecognition);
+  const hook = setup();
+  act(() => hook.result.current.startRecording(""));
+  expect(FakeRecognition.instances).toHaveLength(1);
+  act(() => hook.result.current.cancelRecording());
+  vi.stubGlobal("webkitSpeechRecognition", class { constructor() { throw new Error("unavailable"); } });
+  act(() => hook.result.current.startRecording(""));
+  expect(hook.result.current.listening).toBe(false);
+  expect(hook.result.current.notice).toContain("Type your question");
+});

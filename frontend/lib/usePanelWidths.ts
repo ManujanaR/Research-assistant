@@ -84,7 +84,7 @@ export function usePanelWidths(container: HTMLDivElement | null) {
       if (event.button !== 0) return;
       event.preventDefault();
       finish();
-      event.currentTarget.setPointerCapture(event.pointerId);
+      event.currentTarget.setPointerCapture?.(event.pointerId);
       drag.current = { panel, startX: event.clientX, startWidth: current.current[panel], cursor: document.body.style.cursor, selection: document.body.style.userSelect };
       document.body.style.cursor = "col-resize";
       document.body.style.userSelect = "none";

@@ -50,7 +50,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-screen h-dvh bg-bg-base text-text-primary antialiased flex flex-col overflow-hidden transition-colors duration-150">
+      <body className="app-viewport bg-bg-base text-text-primary antialiased flex flex-col overflow-hidden transition-colors duration-150">
         <header className="standalone-safe-header h-14 sm:h-16 border-b border-border-subtle bg-surface-panel flex-shrink-0 z-10 shadow-sm transition-colors duration-150">
           <div className="w-full px-3 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-2 min-w-0">
             <div className="flex min-w-0 items-center gap-2">

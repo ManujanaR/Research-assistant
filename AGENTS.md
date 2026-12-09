@@ -213,3 +213,12 @@ When you finish a task, report what changed, what you tested, and anything you w
 - Automatically speak only successful answers to voice submissions. Preserve written
   citations, omit URLs/citation markers from speech, and provide Stop plus a manual
   playback retry when automatic playback fails. Typed chat must work without voice.
+
+## Browser compatibility
+
+- Target Safari/iOS 15+ and current browsers. Feature-detect optional speech and
+  resize APIs; older Safari's speechSynthesis may lack EventTarget methods.
+- Typed chat must remain usable without voice support, requestSubmit, persistent
+  storage, or working service-worker caching. Keep older viewport-height fallbacks.
+- Validate missing-feature behavior offline, but do not claim physical-device
+  verification from mocked browser tests.

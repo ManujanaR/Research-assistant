@@ -41,6 +41,11 @@ export function recognitionError(error: string): string {
   return `${messages[error] ?? "Voice recognition failed. Try again or type your question."} (${error}) Any transcript is kept for manual editing and sending.`;
 }
 
+function browserVoices(): SpeechSynthesisVoice[] {
+  try { return window.speechSynthesis?.getVoices?.() ?? []; }
+  catch { return []; }
+}
+
 export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
   scopeKey: string;
   onTranscript: (text: string) => void;
@@ -58,10 +63,15 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
     const synthesis = window.speechSynthesis;
     setPlaybackLanguage(navigator.language || "en-US");
     if (!synthesis) return;
-    const refresh = () => setAllVoices(synthesis.getVoices());
+    const refresh = () => setAllVoices(browserVoices());
     refresh();
-    synthesis.addEventListener("voiceschanged", refresh);
-    return () => synthesis.removeEventListener("voiceschanged", refresh);
+    if (typeof synthesis.addEventListener === "function" && typeof synthesis.removeEventListener === "function") {
+      synthesis.addEventListener("voiceschanged", refresh);
+      return () => synthesis.removeEventListener("voiceschanged", refresh);
+    }
+    // Older Safari exposes speech synthesis without EventTarget or voiceschanged.
+    const timer = window.setTimeout(refresh, 1000);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const languageCode = (lang: string) => lang.toLowerCase().replace(/_/g, "-").split("-")[0];
@@ -136,7 +146,7 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
     stopSpeaking();
     setNotice("");
     setPlaybackLanguage(navigator.language || "en-US");
-    window.speechSynthesis?.getVoices();
+    setAllVoices(browserVoices());
     if (window.isSecureContext === false) {
       setNotice("Voice input requires HTTPS or localhost. Open the HTTPS version of this site, or type your question.");
       return;
@@ -147,7 +157,12 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
       setNotice("Voice input is not supported in this browser. You can still type your question.");
       return;
     }
-    const recognition = new Constructor();
+    let recognition: Recognition;
+    try { recognition = new Constructor(); }
+    catch {
+      setNotice("Voice input is unavailable in this browser. Type your question instead.");
+      return;
+    }
     originalInputRef.current = input;
     recognitionRef.current = recognition;
     recognition.lang = navigator.language || "en-US";
@@ -219,14 +234,14 @@ export function useVoiceChat({ scopeKey, onTranscript, onAutoSend }: {
     const text = spokenText(answer);
     if (!text) return;
     setReplay(answer);
-    if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") {
+    if (!window.speechSynthesis || typeof window.speechSynthesis.speak !== "function" || typeof window.SpeechSynthesisUtterance !== "function") {
       setNotice("Speech playback is unavailable in this browser. Your answer is shown in the chat.");
       return;
     }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = /[\u0D80-\u0DFF]/.test(text) ? "si-LK" : navigator.language || "en-US";
     setPlaybackLanguage(utterance.lang);
-    const voices = window.speechSynthesis.getVoices();
+    const voices = browserVoices();
     setAllVoices(voices);
     const compatible = voices.filter((voice) => languageCode(voice.lang) === languageCode(utterance.lang));
     const playbackVoice = compatible.find((voice) => voice.localService)

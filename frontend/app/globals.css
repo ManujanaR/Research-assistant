@@ -88,3 +88,10 @@ body {
   }
 }
 
+
+/* Keep the app bounded on older Safari without dynamic viewport units. */
+.app-viewport {
+  height: 100vh;
+  height: -webkit-fill-available;
+  height: 100dvh;
+}

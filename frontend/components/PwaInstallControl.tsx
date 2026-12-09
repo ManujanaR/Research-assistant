@@ -16,7 +16,7 @@ export function PwaInstallControl() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
 
   useEffect(() => {
-    const standalone = window.matchMedia("(display-mode: standalone)").matches
+    const standalone = window.matchMedia?.("(display-mode: standalone)").matches
       || ("standalone" in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
     setInstalled(standalone);
 
@@ -29,7 +29,7 @@ export function PwaInstallControl() {
     window.addEventListener("appinstalled", markInstalled);
 
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").then((registration) => {
+      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then((registration) => {
         if (registration.waiting) setWaitingWorker(registration.waiting);
         registration.addEventListener("updatefound", () => {
           const worker = registration.installing;
@@ -86,7 +86,7 @@ export function PwaInstallControl() {
             <div className="flex items-center justify-between gap-3"><h2 id="install-title" className="font-semibold">Install Research Assistant</h2><button type="button" onClick={() => setInstructions(null)} aria-label="Close install instructions"><X className="h-5 w-5" /></button></div>
             <p className="mt-3 text-sm text-text-secondary">
               {instructions === "ios"
-                ? "In Safari, tap Share, choose Add to Home Screen, then enable Open as Web App."
+                ? "In Safari, tap Share, then Add to Home Screen. Enable Open as Web App if that option is shown."
                 : "Open your browser menu and choose Install app or Add to Home screen. Older browsers may create a shortcut instead."}
             </p>
           </div>

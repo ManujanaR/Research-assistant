@@ -9,7 +9,8 @@ export function ThemeToggle() {
 
   useEffect(() => {
     setMounted(true);
-    const stored = localStorage.getItem("theme");
+    let stored: string | null = null;
+    try { stored = localStorage.getItem("theme"); } catch { /* Private browsing may block storage. */ }
     if (stored === "dark") {
       setTheme("dark");
       document.documentElement.classList.add("dark");
@@ -22,7 +23,7 @@ export function ThemeToggle() {
   const toggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
-    localStorage.setItem("theme", nextTheme);
+    try { localStorage.setItem("theme", nextTheme); } catch { /* Keep the theme usable without storage. */ }
     if (nextTheme === "dark") {
       document.documentElement.classList.add("dark");
     } else {

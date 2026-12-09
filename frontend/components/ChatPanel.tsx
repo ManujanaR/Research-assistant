@@ -199,7 +199,8 @@ export function ChatPanel({
     onAutoSend: () => {
       const form = formRef.current;
       if (!form || !form.getClientRects().length) return false;
-      form.requestSubmit();
+      if (typeof form.requestSubmit === "function") form.requestSubmit();
+      else form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       return true;
     },
   });
@@ -562,7 +563,7 @@ export function ChatPanel({
                         <div key={`${msg.id}-claim-${claimIndex}`}>
                           <p className="text-text-primary">{claim.claim}</p>
                           <p className="mt-0.5 text-text-secondary">
-                            {claim.support.replaceAll("_", " ")}
+                            {claim.support.replace(/_/g, " ")}
                             {claim.sources.map((source, sourceIndex) =>
                               source.page_number === null ? (
                                 <span key={sourceIndex}>
@@ -912,7 +913,7 @@ export function ChatPanel({
               setInput(e.target.value);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(min-width: 1024px)").matches) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (window.matchMedia?.("(min-width: 1024px)").matches ?? window.innerWidth >= 1024)) {
                 e.preventDefault();
                 void handleSubmit(e);
               }
@@ -932,7 +933,7 @@ export function ChatPanel({
             maxLength={2000}
             rows={1}
             aria-label="Question about selected papers"
-            className="flex-1 min-w-0 min-h-[44px] lg:min-h-[74px] max-h-[calc(4lh+1.25rem+2px)] sm:max-h-[calc(4lh+1.5rem+2px)] lg:max-h-[calc(5lh+1.5rem+2px)] overflow-y-auto leading-6 sm:leading-6 resize-none rounded-2xl border border-border-subtle p-2.5 sm:p-3 text-base sm:text-sm focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue disabled:bg-surface-elevated disabled:text-slate-600 dark:disabled:text-slate-300 placeholder:text-slate-500 dark:placeholder:text-slate-400 bg-surface-panel text-text-primary shadow-sm"
+            className="flex-1 min-w-0 min-h-[44px] lg:min-h-[74px] max-h-[118px] sm:max-h-[122px] lg:max-h-[146px] overflow-y-auto leading-6 sm:leading-6 resize-none rounded-2xl border border-border-subtle p-2.5 sm:p-3 text-base sm:text-sm focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue disabled:bg-surface-elevated disabled:text-slate-600 dark:disabled:text-slate-300 placeholder:text-slate-500 dark:placeholder:text-slate-400 bg-surface-panel text-text-primary shadow-sm"
           />
 
           <button
