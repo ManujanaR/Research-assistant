@@ -644,6 +644,7 @@ async def stream_chat_response(
     question: str = "",
     max_sources: int = 3,
     verification_chunks: list[RetrievedChunk] | None = None,
+    web_sources: list[ChatSource] | None = None,
 ) -> AsyncIterator[str]:
     """Stream chat response tokens, followed by sources and completion signal in SSE format."""
     settings = get_settings()
@@ -678,12 +679,24 @@ async def stream_chat_response(
                     yield f"event: token\ndata: {json.dumps({'text': delta})}\n\n"
             metrics["output_chars"] = len(full_answer)
 
+        if web_sources == []:
+            from app.services.web_search import WEB_FALLBACK
+
+            if WEB_FALLBACK not in full_answer:
+                notice = "\n\n" + WEB_FALLBACK
+                yield f"event: token\ndata: {json.dumps({'text': notice})}\n\n"
+
         if not should_send_sources(full_answer, sources, question=question):
             sources_payload: list[dict[str, Any]] = []
         else:
             sources_payload = [s.model_dump() for s in sources[:max_sources]]
 
-        if sources_payload and verification_chunks:
+        if web_sources is not None:
+            sources_payload = sources_payload[:6] + [
+                source.model_dump() for source in web_sources[:6]
+            ]
+
+        if sources_payload and verification_chunks and web_sources is None:
             from app.services.research_agents import verify_answer_claims
 
             verification = await verify_answer_claims(

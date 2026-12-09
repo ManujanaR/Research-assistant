@@ -263,6 +263,26 @@ describe("frontend api client", () => {
   });
 
   describe("streamChat", () => {
+    it("allows follow-ups after a long answer without sending oversized history", async () => {
+      global.fetch = vi.fn().mockResolvedValue(mockResponse({
+        status: 200, ok: true, body: createMockStream(["event: done\ndata: {}\n\n"]),
+      }));
+      const oldAnswer = "Research evidence. ".repeat(400);
+      await streamChat({
+        doc_hash: "a".repeat(64), message: "Any newer work about this?", web_search: true,
+        history: [
+          ...Array.from({ length: 7 }, (_, i) => ({ role: "user" as const, content: `Older question ${i}` })),
+          { role: "assistant", content: oldAnswer },
+        ],
+      }, { onToken: vi.fn(), onSources: vi.fn(), onDone: vi.fn(), onError: vi.fn() });
+      const payload = JSON.parse(vi.mocked(global.fetch).mock.calls[0][1]!.body as string);
+      expect(payload.history).toHaveLength(6);
+      expect(payload.history[5].content).toHaveLength(4000);
+      expect(payload.web_search).toBe(true);
+      expect(payload.message).toBe("Any newer work about this?");
+      expect(oldAnswer.length).toBeGreaterThan(4000);
+    });
+
     it("calls onToken for each token, onSources once, then onDone, in that order", async () => {
       const sseChunks = [
         'event: token\ndata: {"text": "Hello "}\n\n',

@@ -54,6 +54,7 @@ async def classify_and_rewrite(
     client: Any,
     timeout_seconds: float = CLASSIFIER_TIMEOUT_SECONDS,
     scope: str = "",
+    web_search: bool = False,
     **kwargs: Any,
 ) -> ClassifierResult:
     """Classify user message intent and rewrite search query in a single structured call.
@@ -77,6 +78,16 @@ async def classify_and_rewrite(
         messages: list[dict[str, str]] = [
             {"role": "system", "content": CLASSIFIER_SYSTEM_PROMPT}
         ]
+
+        if web_search:
+            messages[0]["content"] += (
+                "\nWeb enhancement is enabled. Research extensions related to the selected "
+                "papers (newer papers, challenges, related research) are document_question, "
+                "not outside_paper. Rewrite them using the paper topic and recent context. "
+                "Preserve newer-work, related-work, or challenge intent in the query. "
+                "The query also goes to web search: include only public research topic terms "
+                "and paper titles; never copy passages, history, personal data or credentials."
+            )
 
         # Strictly the last 3 conversation turns (up to 6 messages: user + assistant)
         recent_history = history[-6:] if history else []

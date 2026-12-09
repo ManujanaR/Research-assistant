@@ -1,4 +1,6 @@
 import asyncio
+import html
+import json
 import logging
 import re
 from typing import Annotated, Any
@@ -79,18 +81,6 @@ async def chat(
         raise HTTPException(
             status_code=429,
             detail="Generation rate limit exceeded. Try again in a minute.",
-        )
-
-    if request.web_search:
-        if not settings.web_search_enabled:
-            raise HTTPException(
-                status_code=503, detail="Web search is not enabled on this server."
-            )
-        from app.services.web_search import stream_web_answer
-
-        return StreamingResponse(
-            stream_web_answer(request.message, llm_client),
-            media_type="text/event-stream",
         )
 
     # Step 2: Resolve document metadata
@@ -184,10 +174,15 @@ async def chat(
         history=request.history,
         client=llm_client,
         scope=scope,
+        web_search=request.web_search,
     )
 
     # Step 4: Intent routing
-    if classification.intent == "document_overview" and len(doc_hashes) == 1:
+    if (
+        classification.intent == "document_overview"
+        and len(doc_hashes) == 1
+        and not request.web_search
+    ):
         page_count = get_document_page_count(primary_hash, client=chroma_client)
         if page_count > 30:
             overview_text = get_title_authors_abstract(primary_hash)
@@ -444,6 +439,42 @@ async def chat(
         verified_analysis=verified_analysis,
     )
 
+    web_sources = None
+    if request.web_search:
+        from app.services.web_search import (
+            WEB_ENHANCEMENT_INSTRUCTIONS,
+            WEB_FALLBACK,
+            build_web_query,
+            search_web,
+        )
+
+        web_text, web_sources = WEB_FALLBACK, []
+        if settings.web_search_enabled:
+            query = build_web_query(
+                classification.query.strip() or request.message,
+                [
+                    meta.title
+                    for doc_hash in doc_hashes
+                    if (meta := get_document_metadata(doc_hash, db=db)) and meta.title
+                ],
+            )
+            web_text, web_sources = await search_web(query, llm_client)
+        messages.insert(1, {"role": "system", "content": WEB_ENHANCEMENT_INSTRUCTIONS})
+        messages[-1]["content"] += (
+            "\n\n<WEB_EVIDENCE>\n"
+            + html.escape(
+                json.dumps(
+                    {
+                        "text": web_text,
+                        "sources": [source.model_dump() for source in web_sources],
+                    },
+                    ensure_ascii=False,
+                ),
+                quote=False,
+            )
+            + "\n</WEB_EVIDENCE>"
+        )
+
     return StreamingResponse(
         stream_chat_response(
             messages=messages,
@@ -452,6 +483,7 @@ async def chat(
             question=request.message,
             max_sources=max_relevant,
             verification_chunks=context_chunks,
+            web_sources=web_sources,
         ),
         media_type="text/event-stream",
     )

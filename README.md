@@ -292,14 +292,21 @@ OpenAI Responses API web search. This uses the backend's existing OpenAI key and
 base URL; compatible chat proxies may not support this tool. Search incurs provider
 usage charges and uses the existing per-user generation rate limit and timeout.
 
-After uploading a paper, select **Search the web** beside the chat input. Submit a
-self-contained research query, including the paper title or topic when needed.
-Only that message is sent for web research; document contents and conversation
-history are excluded. Web mode answers from web evidence only, labels the answer,
-and retains clickable sources in saved conversations and source URLs in DOCX
-exports. Turn it off for paper-grounded Q&A. Search failures show an error without
-silently generating an uncited answer. Answers are delivered after the search and
-citation checks finish. Citations establish provenance, not guaranteed accuracy;
-inspect sources for important claims. No cited results produces an explicit fallback.
+After uploading a paper, select **Search the web** to enhance paper Q&A. The
+existing classifier resolves follow-ups using selected paper titles and the last
+three conversation turns. Its rewritten query is reused for web search without
+an additional query-generation call. Only that query is sent to
+web search; document passages and full chat history are excluded. Previous answers
+help identify the topic but are never treated as evidence. Paper and web findings
+are combined in one streamed answer with separate sections, PDF page citations,
+and web links retained in history and exports. Combined answers do not receive
+paper-only verification badges. If search is disabled, fails, or provides no usable
+citations, paper Q&A continues with “Web search didn’t return usable sources.”
+The browser sends only the last six history messages, bounded to 4,000 characters
+each, so long previous answers do not block follow-up requests. Search adds latency
+before streaming starts. Each enhanced question allows at most one web tool call,
+with a compact evidence digest capped at 800 output tokens and three web references.
+Keep Search the web off for paper-only questions to avoid search usage. Citations
+show provenance, not guaranteed accuracy.
 
 The Sources sidebar uses one **Add another paper** button below the workspace paper list (up to five papers). **Convert other files** remains available before and after upload and opens iLovePDF in a new tab.

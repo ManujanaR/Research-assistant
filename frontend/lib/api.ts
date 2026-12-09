@@ -523,7 +523,10 @@ export async function streamChat(
           ? { doc_hashes: params.doc_hashes }
           : { doc_hash: params.doc_hash }),
         message: params.message,
-        history: params.history ?? [],
+        // Bound request context to the backend contract; keep full answers in the UI.
+        history: (params.history ?? []).slice(-6).map((message) => ({
+          ...message, content: message.content.slice(0, 4000),
+        })),
         persona: params.persona ?? "reader",
         web_search: params.web_search ?? false,
       }),

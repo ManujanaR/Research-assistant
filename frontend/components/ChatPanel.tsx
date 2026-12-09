@@ -837,8 +837,8 @@ export function ChatPanel({
           Search the web
         </label>
         {webSearch && <p className="mb-2 text-xs text-text-muted">
-          Your next message is sent as a web research query. Include the paper title or topic;
-          paper text and chat history are not sent. Answers use web evidence only.
+          Enhance your paper answer with web research. Selected papers and recent chat help
+          form a short search query; paper text and chat history are not sent to web search.
         </p>}
         <div className="relative flex items-end gap-2 w-full">
           <textarea

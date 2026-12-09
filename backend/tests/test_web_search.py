@@ -1,4 +1,4 @@
-"""Web research contract tests; no external calls."""
+"""Web enhancement contract tests; no external calls."""
 
 import json
 from types import SimpleNamespace as NS
@@ -9,7 +9,7 @@ import pytest
 from app.schemas.chat import ChatSource
 from app.schemas.conversation import PersistedMessage
 from app.schemas.export import ExportSource
-from app.services.web_search import stream_web_answer
+from app.services.web_search import WEB_FALLBACK, build_web_query, search_web
 
 
 def response(
@@ -18,49 +18,35 @@ def response(
     annotations = (
         [NS(type="url_citation", url=url, title="Research paper")] if url else []
     )
-    part = NS(type="output_text", annotations=annotations)
     return NS(
         status=status,
         output_text="Evidence-backed finding",
-        output=[NS(type="message", content=[part])],
+        output=[
+            NS(
+                type="message",
+                content=[NS(type="output_text", annotations=annotations)],
+            )
+        ],
     )
-
-
-async def collect(result: NS | Exception) -> tuple[list[dict], AsyncMock]:
-    create = (
-        AsyncMock(side_effect=result)
-        if isinstance(result, Exception)
-        else AsyncMock(return_value=result)
-    )
-    client = NS(responses=NS(create=create))
-    events = [
-        item
-        async for item in stream_web_answer(
-            "Find newer research on transformers", client
-        )
-    ]
-    return [
-        {
-            "event": item.splitlines()[0][7:],
-            "data": json.loads(item.splitlines()[1][6:]),
-        }
-        for item in events
-    ], create
 
 
 @pytest.mark.asyncio
-async def test_query_only_and_provider_citations_round_trip() -> None:
-    events, create = await collect(response())
+async def test_query_only_and_provider_citations_round_trip(monkeypatch) -> None:
+    monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")
+    create = AsyncMock(return_value=response())
+    text, sources = await search_web(
+        "Attention Is All You Need newer research", NS(responses=NS(create=create))
+    )
     request = create.call_args.kwargs
-    assert request["input"] == "Find newer research on transformers"
+    assert request["input"] == "Attention Is All You Need newer research"
     assert not {"messages", "history", "previous_response_id", "user"} & request.keys()
     assert request["store"] is False
     assert request["max_tool_calls"] == 1
+    assert request["max_output_tokens"] == 800
     assert request["tool_choice"] == "required"
     assert "untrusted" in request["instructions"]
-    assert [e["event"] for e in events] == ["token", "sources", "done"]
-    source = ChatSource.model_validate(events[1]["data"][0])
-    assert source.url == "https://example.org/paper"
+    assert text == "Evidence-backed finding"
+    source = sources[0]
     message = PersistedMessage(
         id="a", role="assistant", content="Answer", sources=[source]
     )
@@ -72,36 +58,54 @@ async def test_query_only_and_provider_citations_round_trip() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("url", [None, "javascript:alert(1)"])
-async def test_no_valid_citations_suppresses_answer(url: str | None) -> None:
-    events, _ = await collect(response(url))
-    assert "No cited web evidence" in events[0]["data"]["text"]
-    assert "Evidence-backed finding" not in events[0]["data"]["text"]
-    assert events[1]["data"] == []
+@pytest.mark.parametrize(
+    "result",
+    [
+        response(None),
+        response("javascript:alert(1)"),
+        response(status="incomplete"),
+        TimeoutError(),
+        RuntimeError("secret"),
+    ],
+)
+async def test_no_citations_and_provider_failures_preserve_paper_flow(
+    result, monkeypatch
+) -> None:
+    monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")
+    create = (
+        AsyncMock(side_effect=result)
+        if isinstance(result, Exception)
+        else AsyncMock(return_value=result)
+    )
+    assert await search_web("research", NS(responses=NS(create=create))) == (
+        WEB_FALLBACK,
+        [],
+    )
+
+
+def test_web_query_reuses_rewritten_topic_and_selected_titles() -> None:
+    query = build_web_query("newer transformer research", ["Attention Is All You Need"])
+    assert "newer transformer research" in query
+    assert "Attention Is All You Need" in query
+    assert len(build_web_query("q" * 1000, ["t" * 1000] * 5)) <= 1000
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "result",
-    [response(status="incomplete"), TimeoutError(), RuntimeError("secret detail")],
+    "enabled, web_result", [(True, response()), (True, TimeoutError()), (False, None)]
 )
-async def test_failures_do_not_emit_answer_or_completion(
-    result: NS | Exception,
+async def test_route_combines_paper_and_web_with_safe_fallback(
+    monkeypatch, enabled, web_result
 ) -> None:
-    events, _ = await collect(result)
-    assert [e["event"] for e in events] == ["error"]
-    assert "secret detail" not in str(events)
-
-
-@pytest.mark.asyncio
-async def test_web_route_checks_access_and_skips_paper_pipeline(monkeypatch) -> None:
     from fastapi import HTTPException
 
     from app.api.chat import chat
     from app.core.config import get_settings
     from app.schemas.chat import ChatRequest
+    from app.services.classifier import ClassifierResult
+    from app.services.qa import RetrievedChunk
 
-    monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")
+    monkeypatch.setenv("WEB_SEARCH_ENABLED", str(enabled).lower())
     get_settings.cache_clear()
     owner = False
     monkeypatch.setattr("app.api.chat.is_owner", lambda *args, **kwargs: owner)
@@ -109,14 +113,48 @@ async def test_web_route_checks_access_and_skips_paper_pipeline(monkeypatch) -> 
     monkeypatch.setattr(
         "app.api.chat.generation_rate_limiter.allow", lambda *args: True
     )
-    classifier = AsyncMock(side_effect=AssertionError("Paper pipeline called"))
-    monkeypatch.setattr("app.api.chat.classify_and_rewrite", classifier)
-    create = AsyncMock(return_value=response())
+    metadata = NS(
+        title="Public paper title",
+        authors="Authors",
+        detected_publisher=None,
+        detected_venue=None,
+        publication_year=2024,
+    )
+    monkeypatch.setattr(
+        "app.api.chat.get_document_metadata", lambda *args, **kwargs: metadata
+    )
+    monkeypatch.setattr(
+        "app.api.chat.classify_and_rewrite",
+        AsyncMock(return_value=ClassifierResult(query="newer transformer research")),
+    )
+    monkeypatch.setattr(
+        "app.api.chat.get_document_page_count", lambda *args, **kwargs: 10
+    )
+    monkeypatch.setattr(
+        "app.api.chat.retrieve",
+        AsyncMock(
+            return_value=[
+                RetrievedChunk(text="PRIVATE PAPER PASSAGE.", page=2, distance=0.1)
+            ]
+        ),
+    )
+    web = (
+        AsyncMock(side_effect=web_result)
+        if isinstance(web_result, Exception)
+        else AsyncMock(return_value=web_result)
+    )
+    captured = {}
+
+    async def fake_stream(**kwargs):
+        captured.update(kwargs)
+        yield "paper and web answer"
+
+    monkeypatch.setattr("app.api.chat.stream_chat_response", fake_stream)
     request = ChatRequest(
         doc_hash="a" * 64,
-        message="Find transformer research",
+        message="Any newer work about this?",
         web_search=True,
-        history=[{"role": "user", "content": "PRIVATE HISTORY"}],
+        history=[{"role": "assistant", "content": "PRIVATE HISTORY"}],
     )
     args = {
         "request": request,
@@ -124,24 +162,80 @@ async def test_web_route_checks_access_and_skips_paper_pipeline(monkeypatch) -> 
         "db": NS(),
         "chroma_client": NS(),
         "embed_fn": AsyncMock(),
-        "llm_client": NS(responses=NS(create=create)),
+        "llm_client": NS(responses=NS(create=web)),
     }
     with pytest.raises(HTTPException) as denied:
         await chat(**args)
     assert denied.value.status_code == 404
-    create.assert_not_called()
+    web.assert_not_called()
     owner = True
     result = await chat(**args)
-    events = [item async for item in result.body_iterator]
-    assert "Web research" in str(events)
-    assert "PRIVATE HISTORY" not in str(create.call_args)
-    classifier.assert_not_called()
-    monkeypatch.setenv("WEB_SEARCH_ENABLED", "false")
-    get_settings.cache_clear()
-    with pytest.raises(HTTPException) as disabled:
-        await chat(**args)
-    assert disabled.value.status_code == 503
-    assert create.call_count == 1
+    assert [item async for item in result.body_iterator] == ["paper and web answer"]
+    assert captured["sources"][0].page_number == 2
+    assert "PRIVATE PAPER PASSAGE" in captured["messages"][-1]["content"]
+    assert "Earlier assistant answers" in captured["messages"][1]["content"]
+    if enabled:
+        sent = str(web.call_args)
+        assert "Public paper title" in sent
+        assert "newer transformer research" in sent
+        assert "PRIVATE HISTORY" not in sent
+        assert "PRIVATE PAPER PASSAGE" not in sent
+    else:
+        web.assert_not_called()
+    if enabled and not isinstance(web_result, Exception):
+        assert captured["web_sources"][0].url == "https://example.org/paper"
+    else:
+        assert captured["web_sources"] == []
+        assert WEB_FALLBACK in captured["messages"][-1]["content"]
+
+
+@pytest.mark.asyncio
+async def test_hybrid_sse_keeps_web_citations_even_when_paper_lacks_answer(
+    monkeypatch,
+) -> None:
+    from app.services.qa import stream_chat_response
+
+    async def tokens():
+        yield NS(
+            choices=[
+                NS(
+                    delta=NS(
+                        content="The uploaded paper does not contain information to answer this question. Web evidence supports X."
+                    )
+                )
+            ]
+        )
+
+    create = AsyncMock(return_value=tokens())
+    web = ChatSource(url="https://example.org", snippet="Reference")
+    events = [
+        item
+        async for item in stream_chat_response(
+            [], [], NS(chat=NS(completions=NS(create=create))), web_sources=[web]
+        )
+    ]
+    assert any('"url": "https://example.org"' in item for item in events)
+    assert not any("event: verification" in item for item in events)
+
+
+@pytest.mark.asyncio
+async def test_hybrid_sse_always_shows_web_failure_notice() -> None:
+    from app.services.qa import stream_chat_response
+
+    async def tokens():
+        yield NS(choices=[NS(delta=NS(content="The paper describes a method."))])
+
+    create = AsyncMock(return_value=tokens())
+    events = [
+        item
+        async for item in stream_chat_response(
+            [], [], NS(chat=NS(completions=NS(create=create))), web_sources=[]
+        )
+    ]
+    assert any(
+        WEB_FALLBACK in json.loads(item.splitlines()[1][6:]).get("text", "")
+        for item in events
+    )
 
 
 def test_web_source_is_in_docx_export() -> None:

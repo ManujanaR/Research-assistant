@@ -181,10 +181,14 @@ When you finish a task, report what changed, what you tested, and anything you w
 
 - Chat may use the configured LLM provider's Responses API `web_search` tool only
   when the user explicitly selects Search the web. This is a narrow exception to
-  the external lookup restrictions above: the current message is the explicit
-  search query. Never attach document text, retrieved chunks, history, user IDs,
+  the external lookup restrictions above: only a short research query resolved
+  from the current message, selected paper titles, and recent chat may be sent to
+  web search. The configured LLM may use recent chat to resolve topics, never as
+  factual evidence. Never attach document text, retrieved chunks, history, user IDs,
   or workspace information. Registry credibility restrictions remain unchanged.
 - `WEB_SEARCH_ENABLED` defaults to false; `WEB_SEARCH_MODEL` defaults to `gpt-4.1`.
   Only enable with a provider/model supporting Responses API web search.
-- Web answers must be labelled separately from paper answers, preserve provider
-  citation URLs in history and exports, and never receive paper verification badges.
+- Web enhancement must combine paper and web evidence in separately labelled
+  sections and continue paper Q&A with a clear notice on search failure. Preserve
+  provider citation URLs in history and exports. Combined answers must never receive
+  paper-only verification badges.
