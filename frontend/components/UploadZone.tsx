@@ -7,6 +7,7 @@ import { ApiError, UploadResponse, uploadPdf } from "@/lib/api";
 export interface UploadZoneProps {
   onUploaded: (result: UploadResponse) => void;
   disabled?: boolean;
+  showUploadedFile?: boolean;
   ocr_used?: boolean;
   ocrUsed?: boolean;
   filename?: string | null;
@@ -24,6 +25,7 @@ const MAX_UPLOAD_MB =
 export function UploadZone({
   onUploaded,
   disabled = false,
+  showUploadedFile = true,
   ocr_used,
   ocrUsed: ocrUsedProp,
   filename: propFilename,
@@ -170,30 +172,38 @@ export function UploadZone({
 
       {currentFilename ? (
         <div className="w-full space-y-3.5">
-          <div
-            data-testid="compact-source-row"
-            className="flex items-center justify-between gap-3 p-3 bg-surface-elevated border border-border-subtle rounded-2xl transition-colors shadow-sm"
-          >
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="p-2 bg-surface-pill text-blue-600 dark:text-accent-blue rounded-xl flex-shrink-0 border border-border-subtle">
-                <FileText className="w-4 h-4" />
-              </div>
-              <h2
-                title={currentFilename}
-                className="text-xs sm:text-sm font-semibold text-text-primary truncate"
-              >
-                {currentFilename}
-              </h2>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleReset}
-              className="text-xs font-medium text-blue-600 dark:text-accent-blue hover:underline flex-shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded px-1"
+          {showUploadedFile && (
+            <div
+              data-testid="compact-source-row"
+              className="flex items-center justify-between gap-3 p-3 bg-surface-elevated border border-border-subtle rounded-2xl transition-colors shadow-sm"
             >
-              Upload another paper
-            </button>
-          </div>
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="p-2 bg-surface-pill text-blue-600 dark:text-accent-blue rounded-xl flex-shrink-0 border border-border-subtle">
+                  <FileText className="w-4 h-4" />
+                </div>
+                <h2
+                  title={currentFilename}
+                  className="text-xs sm:text-sm font-semibold text-text-primary truncate"
+                >
+                  {currentFilename}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleReset}
+                className="text-xs font-medium text-blue-600 dark:text-accent-blue hover:underline flex-shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded px-1"
+              >
+                Upload another paper
+              </button>
+            </div>
+          )}
+
+          {isLoading && (
+            <p role="status" className="text-sm text-text-secondary">
+              Uploading and analyzing research paper...
+            </p>
+          )}
 
           {ocrUsed && (
             <div

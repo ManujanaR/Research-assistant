@@ -530,11 +530,12 @@ describe("Frontend UI Components", () => {
   });
 
   describe("SourcePanel and StudioPanel", () => {
-    it("SourcePanel renders truncated filename, tooltip, page count, chunk count, ready badge, and reset button", () => {
+    it("SourcePanel renders paper list filename, stats, ready badge, and add button", () => {
       const onReset = vi.fn();
       render(
         <SourcePanel
           filename="very-long-academic-paper-title-2026.pdf"
+          documents={[{ doc_hash: "a".repeat(64), filename: "very-long-academic-paper-title-2026.pdf", size_bytes: 100, page_count: 14, chunk_count: 42 }]}
           pageCount={14}
           chunkCount={42}
           onReset={onReset}
@@ -549,7 +550,7 @@ describe("Frontend UI Components", () => {
       expect(screen.getByTestId("ready-badge")).toBeDefined();
 
       const resetBtn = screen.getByRole("button", {
-        name: /upload another paper/i,
+        name: /add another paper/i,
       });
       fireEvent.click(resetBtn);
       expect(onReset).toHaveBeenCalledTimes(1);
@@ -598,7 +599,7 @@ describe("Frontend UI Components", () => {
       ).toBeDefined();
     });
 
-    it("does not render ConvertLink when a paper is loaded", () => {
+    it("keeps ConvertLink visible when a paper is loaded", () => {
       render(
         <SourcePanel
           filename="test.pdf"
@@ -609,12 +610,12 @@ describe("Frontend UI Components", () => {
       );
       expect(
         screen.queryByRole("link", { name: /convert other files/i })
-      ).toBeNull();
+      ).toBeDefined();
       expect(
         screen.queryByText(
           "Opens iLovePDF in a new tab. Your file is sent to iLovePDF, not to us."
         )
-      ).toBeNull();
+      ).toBeDefined();
     });
 
     it("only one upload control is rendered before upload", () => {
@@ -696,47 +697,36 @@ describe("Frontend UI Components", () => {
       });
     });
 
-    it("after upload, the compact row shows the filename and the 'Upload another paper' link", async () => {
-      const onReset = vi.fn();
-      const { rerender } = render(
-        <SourcePanel filename={null} onReset={onReset} />
-      );
-
-      // Before upload: drop zone visible, compact row not visible
-      expect(
-        screen.getByText("Click to upload or drag and drop")
-      ).toBeDefined();
+    it("preserves upload progress, errors, and OCR notices without the duplicate row", async () => {
+      let rejectUpload!: (reason: Error) => void;
+      vi.mocked(uploadPdf).mockReturnValueOnce(new Promise((_, reject) => { rejectUpload = reject; }));
+      render(<UploadZone filename="existing.pdf" showUploadedFile={false} ocrUsed={true} onUploaded={vi.fn()} />);
       expect(screen.queryByTestId("compact-source-row")).toBeNull();
-
-      // After upload: filename provided
-      rerender(
-        <SourcePanel filename="attention-mechanism.pdf" onReset={onReset} />
-      );
-
-      // Drop zone replaced by compact row
-      expect(
-        screen.queryByText("Click to upload or drag and drop")
-      ).toBeNull();
-      const compactRow = screen.getByTestId("compact-source-row");
-      expect(compactRow).toBeDefined();
-      expect(within(compactRow).getByText("attention-mechanism.pdf")).toBeDefined();
-
-      const uploadAnotherLink = within(compactRow).getByRole("button", {
-        name: /upload another paper/i,
+      expect(screen.getByTestId("ocr-note")).toBeDefined();
+      fireEvent.change(document.querySelector('input[type="file"]')!, {
+        target: { files: [new File(["pdf"], "next.pdf", { type: "application/pdf" })] },
       });
-      expect(uploadAnotherLink).toBeDefined();
-
-      // Clicking link triggers onReset to return to drop zone
-      fireEvent.click(uploadAnotherLink);
-      expect(onReset).toHaveBeenCalledTimes(1);
-
-      // Returning drop zone when filename is cleared
-      rerender(<SourcePanel filename={null} onReset={onReset} />);
-      expect(
-        screen.getByText("Click to upload or drag and drop")
-      ).toBeDefined();
-      expect(screen.queryByTestId("compact-source-row")).toBeNull();
+      expect(screen.getByRole("status").textContent).toContain("Uploading");
+      rejectUpload(new Error("Upload failed"));
+      await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Upload failed"));
+      expect(screen.queryByRole("status")).toBeNull();
     });
+
+    it("keeps one add-paper control and the file input after upload", () => {
+      const onAddPaper = vi.fn();
+      const paper = { doc_hash: "a".repeat(64), filename: "attention-mechanism.pdf", size_bytes: 100, page_count: 1, chunk_count: 1 };
+      const { rerender } = render(<SourcePanel filename={paper.filename} documents={[paper]} onReset={vi.fn()} onAddPaper={onAddPaper} />);
+      expect(screen.getByText(paper.filename)).toBeDefined();
+      expect(screen.queryByTestId("compact-source-row")).toBeNull();
+      expect(screen.queryByRole("button", { name: /upload another paper/i })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Add another paper" }));
+      expect(onAddPaper).toHaveBeenCalledTimes(1);
+      expect(document.querySelectorAll('input[type="file"]')).toHaveLength(1);
+      rerender(<SourcePanel filename={paper.filename} documents={Array.from({length: 5}, (_, i) => ({...paper, doc_hash: String(i).repeat(64)}))} onReset={vi.fn()} onAddPaper={onAddPaper} />);
+      expect((screen.getByRole("button", { name: "5 paper limit reached" }) as HTMLButtonElement).disabled).toBe(true);
+      expect((document.querySelector('input[type="file"]') as HTMLInputElement).disabled).toBe(true);
+    });
+
   });
 
   describe("ConvertLink", () => {
@@ -1585,7 +1575,7 @@ describe("Frontend UI Components", () => {
         target: { files: [firstFile] },
       });
       await screen.findAllByText("test-transformer.pdf");
-      fireEvent.click(screen.getAllByText("Upload another paper")[0]);
+      fireEvent.click(screen.getAllByText("Add another paper")[0]);
 
       const secondFile = new File(["second"], "second.pdf", {
         type: "application/pdf",
@@ -1794,7 +1784,7 @@ describe("Frontend UI Components", () => {
       // Starting another upload keeps the existing paper and its scoped conversation.
       fireEvent.click(tabs[0]);
       const resetBtn = within(screen.getByTestId("mobile-workspace")).getByRole("button", {
-        name: /upload another paper/i,
+        name: /add another paper/i,
       });
       fireEvent.click(resetBtn);
 

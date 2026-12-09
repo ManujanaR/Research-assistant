@@ -301,3 +301,5 @@ exports. Turn it off for paper-grounded Q&A. Search failures show an error witho
 silently generating an uncited answer. Answers are delivered after the search and
 citation checks finish. Citations establish provenance, not guaranteed accuracy;
 inspect sources for important claims. No cited results produces an explicit fallback.
+
+The Sources sidebar uses one **Add another paper** button below the workspace paper list (up to five papers). **Convert other files** remains available before and after upload and opens iLovePDF in a new tab.

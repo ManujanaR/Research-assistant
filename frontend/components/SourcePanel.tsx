@@ -127,7 +127,7 @@ export function SourcePanel({
             ))}
             <button
               type="button"
-              onClick={onAddPaper}
+              onClick={onAddPaper ?? onReset}
               disabled={documents.length >= 5}
               className="w-full rounded-xl border border-dashed border-border-subtle p-2 text-xs font-medium text-blue-600 disabled:text-text-muted disabled:cursor-not-allowed"
             >
@@ -135,9 +135,10 @@ export function SourcePanel({
             </button>
           </div>
 
-          {/* Compact row showing filename and 'Upload another paper' link */}
+          {/* Keep the upload input and status without duplicating workspace controls. */}
           <UploadZone
             filename={filename}
+            showUploadedFile={false}
             disabled={documents.length >= 5}
             onReset={onAddPaper ?? onReset}
             onUploaded={onUploaded || (() => {})}
@@ -145,6 +146,8 @@ export function SourcePanel({
             onIndexingStart={onIndexingStart}
             onUploadError={onUploadError}
           />
+
+          <ConvertLink />
 
           {/* Document Stats */}
           <div className="bg-surface-elevated border border-border-subtle rounded-2xl p-3.5 space-y-2.5 text-xs text-text-secondary">
